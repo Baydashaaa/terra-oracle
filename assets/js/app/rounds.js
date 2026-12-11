@@ -163,7 +163,7 @@
   const mmss = (s) => { s = Math.max(0, Math.floor(s)); return [Math.floor(s / 60), s % 60].map((x) => String(x).padStart(2, '0')); };
   const liveRound = (a) => (rounds[a] || []).find((r) => r.epoch === epochNow());
   const roundAt = (a, e) => (rounds[a] || []).find((r) => r.epoch === e)
-    || { epoch: e, up: '0', down: '0', up_count: 0, down_count: 0 };
+    || { asset: a, epoch: e, up: '0', down: '0', up_count: 0, down_count: 0 };
   const nextRound = (a) => roundAt(a, epochNow() + 1);
   // Контракт принимает два будущих раунда: следующий и через один.
   const betEpoch = () => epochNow() + ahead;
