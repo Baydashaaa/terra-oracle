@@ -20,6 +20,33 @@
   // houseMax - потолок ответной ставки казны (MATCH_MAX_ULUNA у керпера), LUNC.
   if (!NET.contract) return;
 
+  // Что казна готова поставить прямо сейчас (oracle-rounds-keeper /house): долю f
+  // от ставок игроков, но не меньше порога (половины); не может - не ставит,
+  // и раунд вернёт ставки. Нет ответа - говорим осторожно, без обещаний.
+  let HOUSE = null;
+  const TAX = (typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET) ? 0.5 : 1.5;
+  async function loadHouse() {
+    try { const r = await fetch(NET.worker + '/house', { cache: 'no-store' }); if (r.ok) HOUSE = await r.json(); } catch (e) { /* остаётся прошлый ответ */ }
+  }
+  loadHouse();
+  setInterval(loadHouse, 20000);
+  /** Сколько казна поставит против стороны mine (uluna) в активе a; 0n - не
+   *  поставит, null - неизвестно (нет ответа /house). */
+  function houseCover(a, mine) {
+    if (!a || !HOUSE || !HOUSE.assets) return null;   // не знаем актив или ответа нет
+    const h = HOUSE.assets[a];
+    if (!h || !h.on || !HOUSE.f || mine <= 0n) return 0n;
+    if (HOUSE.defense_max && mine > BigInt(HOUSE.defense_max)) return 0n;
+    const minBet = BigInt(C().min_bet);
+    let amt = (mine * BigInt(Math.round(HOUSE.f * 10000))) / 10000n;
+    if (amt < minBet) amt = minBet;
+    if (amt > mine) amt = mine;
+    if (amt > BigInt(h.lim)) amt = BigInt(h.lim);
+    let floor = (mine * BigInt(HOUSE.floor_bps)) / 10000n;
+    if (floor < minBet) floor = minBet;
+    return amt < floor ? 0n : amt;
+  }
+
   const ASSETS = [
     { id: 'BTC', sym: 'BTC', name: 'Bitcoin', color: '#F7931A' },
     { id: 'ETH', sym: 'ETH', name: 'Ethereum', color: '#8C8CFF' },
@@ -144,15 +171,12 @@
   const lockOf = (a) => { const r = liveRound(a); return r && r.lock_price ? Number(r.lock_price) : null; };
   const priceOf = (a) => { const f = live() && live().feeds[a]; return f && f.last != null ? f.last : null; };
 
-  /** Выплата при победе. Пустую сторону за минуту до старта закрывает казна
-   *  той же суммой (до houseMax), поэтому соперник есть всегда. */
+  /** Выплата при победе. Пустую сторону за минуту до старта казна закрывает
+   *  по своей политике (houseCover); не закроет - раунд вернёт ставки. */
   function estimate(r, up, amtU) {
     const mine = BigInt(up ? r.up : r.down) + amtU;
     let other = BigInt(up ? r.down : r.up);
-    if (!other) {
-      const cap = BigInt(NET.houseMax) * 1000000n;
-      other = mine < cap ? mine : cap;
-    }
+    if (!other) other = houseCover(r.asset, mine) || 0n;
     if (!other || !amtU) return null;
     const fee = BigInt(C().fee_bps);
     return amtU + ((other - (other * fee) / 10000n) * amtU) / mine;
@@ -223,10 +247,10 @@
       <li><b>Pick a future round.</b> The round on the chart is already running. You can predict the next round or the one after it; predictions close the moment a round starts.</li>
       <li><b>The start price is the target.</b> UP wins if the price five minutes later is higher, DOWN wins if it is lower.</li>
       <li><b>Winners share the losing side.</b> Your stake comes back plus your share of the other side, minus a ${(C().fee_bps / 100).toFixed(0)}% fee taken only from the losing side.</li>
-      <li><b>Always a rival.</b> If everyone is on one side, a minute before the start the house takes the other side with the same amount, up to ${NET.houseMax.toLocaleString('en-US')} LUNC.</li>
+      <li><b>A rival when the house can.</b> If everyone is on one side, a minute before the start the house takes the other side with part of its amount, never less than half. If it can't offer that much, it stays out and the round refunds.</li>
       <li><b>Refunds, never a guess.</b> If the price does not move, a side stays empty or the price is not posted in time, everyone gets their stake back with no fee.</li>
       <li><b>Where the price comes from.</b> The median of several exchanges, posted on chain at every boundary with each exchange's price, so anyone can check it.</li>
-      <li><b>Collect.</b> Winnings wait in the contract until you press Collect. The network tax takes about 0.5% of each transfer.</li>
+      <li><b>Collect.</b> Winnings wait in the contract until you press Collect. The network tax takes about ${TAX}% of each transfer out of the contract.</li>
     </ol>`;
     return `
       <section class="rd" id="rd" aria-label="Five-minute rounds">
@@ -466,17 +490,20 @@
     // Одна сторона пустая - казна закроет её за минуту до старта.
     const empty = u && !d ? 'DOWN' : d && !u ? 'UP' : !u && !d ? 'the other side' : '';
     const houseAt = hm(r.epoch * R() - 60);  // за минуту до старта этого раунда
-    // Ставка больше потолка казны в пустом раунде: казна закроет только
-    // houseMax, и выигрыш будет намного меньше ставки. Говорим это прямо.
-    const mineSide = side === null ? 0 : (side ? u : d) / 1e6 + (amount || 0);
+    // Что ответит казна на эту сторону с этой суммой: её ставка, или отказ,
+    // и тогда раунд без соперника вернёт ставки. Говорим это до ставки.
+    const mineU = side === null ? 0n : BigInt(Math.round((side ? u : d) + (amount || 0) * 1e6));
     const otherEmpty = side !== null && (side ? !d : !u);
-    const capped = otherEmpty && mineSide > NET.houseMax;
-    el.querySelector('.rd-house').textContent = capped
-      ? `The house matches at most ${NET.houseMax.toLocaleString('en-US')} LUNC. Above that your win is limited: with nobody else on the other side you win ${amount ? 'about ' + lunc(estimate(r, side, BigInt(Math.round(amount)) * 1000000n) || 0n) + ' in total' : 'less than you stake'}.`
+    const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU) : null;
+    const noHouse = otherEmpty && mineU > 0n && !!HOUSE && cover === 0n;
+    el.querySelector('.rd-house').textContent = noHouse
+      ? `Nobody on ${empty} yet. The house takes at least half of a side or stays out, and right now it can't cover ${lunc(mineU)} LUNC. Unless someone predicts ${empty}, this round refunds.`
+      : cover
+      ? `Nobody on ${empty} yet. At ${houseAt} the house takes it with about ${lunc(cover)} LUNC against ${lunc(mineU)} on ${side ? 'UP' : 'DOWN'}.`
       : empty
-      ? `Nobody on ${empty} yet. At ${houseAt} the house takes it with the same amount, up to ${NET.houseMax.toLocaleString('en-US')} LUNC.`
+      ? `Nobody on ${empty} yet. A minute before the start the house may take it; if it doesn't, the round refunds.`
       : '';
-    el.querySelector('.rd-house').classList.toggle('warn', capped);
+    el.querySelector('.rd-house').classList.toggle('warn', noHouse);
     paintChips();
 
     const go = el.querySelector('.rd-go');
@@ -548,6 +575,9 @@
       return { t: `Starts in ${m}:${s2}`, c: 'next' };
     }
     if (o === 'live' || o === 'closing') {
+      // Раунд без соперника не разыгрывается: ставка вернётся.
+      const rr = roundAt(p.asset, p.epoch);
+      if (rr && (!BigInt(rr.up) || !BigInt(rr.down))) return { t: 'No rival · refund', c: 'void' };
       const lock = lockOf(p.asset), price = priceOf(p.asset);
       if (!lock || !price || (p.up && p.down)) return { t: o === 'live' ? 'Live' : 'Settling', c: 'live' };
       const win = p.up ? price > lock : price < lock;
@@ -874,7 +904,7 @@
       const won = (p.outcome === 'up' && p.up > 0n) || (p.outcome === 'down' && p.down > 0n);
       const what = `${A(p.asset).sym} ${hm(p.epoch * R())} - ${hm((p.epoch + 1) * R())}`;
       const item = p.outcome === 'void'
-        ? { kind: 'claim', title: 'Round refunded', body: `${what}: your ${lunc(p.up + p.down)} LUNC is ready to collect.` }
+        ? { kind: 'claim', title: 'Round refunded', body: `${what}: your ${lunc(p.up + p.down)} LUNC is ready to collect, about ${TAX}% less after the network tax.` }
         : won
           ? { kind: 'win', title: `You won +${lunc(p.payout)} LUNC`, body: `${what} closed ${p.outcome.toUpperCase()}. Collect it on the Markets page.` }
           : { kind: 'circ', title: 'Round lost', body: `${what} closed ${p.outcome.toUpperCase()}. Your call: ${callText(p)}.` };
