@@ -1200,6 +1200,47 @@
     </div>
   </div>
 
+  <!-- Rounds house: капитал казны 5-минутных раундов. Лежит в контракте
+       раундов, а не в кошельке, поэтому без этого блока перевод 500K из
+       Liquidity и Reserve выглядел на странице как потеря. -->
+  <div class="tre-sec">
+    <div class="tre-sec-tag"><b>&#9672; Rounds house</b><span>Protocol capital in the 5-minute rounds contract. The house takes the empty side of a round so it can be played.</span></div>
+    <div class="tre-card tre-tco tre-mk" id="t-rounds">
+      <div class="tre-tco-figs">
+        <div>
+          <div class="tre-tco-lbl">House capital</div>
+          <div class="tre-tco-val" style="color:#38d9d0;" id="tr-house">-</div>
+          <div class="tre-tco-sub">up to <span id="tr-cap">-</span> per round</div>
+        </div>
+        <div>
+          <div class="tre-tco-lbl">Result since launch</div>
+          <div class="tre-tco-val" id="tr-pnl">-</div>
+          <div class="tre-tco-sub">started with <span id="tr-seed">-</span></div>
+        </div>
+        <div>
+          <div class="tre-tco-lbl">In play</div>
+          <div class="tre-tco-val" style="color:#3BE38A;" id="tr-play">-</div>
+          <div class="tre-tco-sub">players' stakes and winnings to collect</div>
+        </div>
+      </div>
+      <div class="tre-tco-curve">
+        <div class="tre-tco-curve-top">
+          <span class="tre-tco-lbl">Where the capital came from</span>
+          <a class="tre-tco-pct tre-mk-link" href="https://finder.terraport.finance/mainnet/address/terra1n73g3el7a86ytmtvzds22c7h6dx6tpryrrdqeh2cmu4p3a2fcr9q79v4mp" target="_blank" rel="noopener">contract &rarr;</a>
+        </div>
+        <div class="tre-mk-split" role="img" aria-label="House capital: 300,000 LUNC from Liquidity, 200,000 LUNC from Reserve">
+          <i style="flex:60;background:#ffd700"></i><i style="flex:40;background:#5493f7"></i>
+        </div>
+        <div class="tre-mk-legend">
+          <span><i style="background:#ffd700"></i>Liquidity <b>300.0K LUNC</b></span>
+          <span><i style="background:#5493f7"></i>Reserve <b>200.0K LUNC</b></span>
+          <span><i style="background:#A855F7"></i>Fees for treasury <b id="tr-fees">-</b></span>
+        </div>
+        <div class="tre-tco-sub" id="tr-note">Moved on 17 Dec 2026. Only the council multisig (2 of 3) can take it out. Half of every round's fee comes back here, half goes to the treasury.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Нижний ярус: распределение слева, движение средств справа -->
   <div class="tre-lower">
 
@@ -1829,7 +1870,7 @@
     window.WORKER_URL = 'https://terra-oracle-questions.vladislav-baydan.workers.dev';
   </script>
   <script src="assets/js/draw-schedule.js?v=bb525a60fc"></script>
-  <script src="assets/js/treasury.js?v=b51bd954c8"></script>
+  <script src="assets/js/treasury.js?v=tr20261217r"></script>
   <script src="assets/js/treasury-chart.js?v=42499f9bfd"></script>
   <script src="assets/js/page/treasury-vaults.js?v=3aac0d1a36" defer></script>
   <script src="assets/js/page/home-live.js?v=40f2ed7353" defer></script>

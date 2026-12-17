@@ -14,6 +14,14 @@ const T_WALLETS = {
   tcoBuy:    'terra1e2cn6vayjjf85ehatmcchcrp2awlfyuu7pu5y2', // TCO buyback
   tcoBurn:   'terra1c35meph8ke6g5xh6xc50qzhek3kyaxukyq2lpg', // TCO held for burn
 };
+// Казна 5-минутных раундов. Капитал лежит внутри контракта раундов (house),
+// туда же копится половина комиссий для казны (fees) до вывода советом.
+// Это деньги протокола, поэтому входят в TVL. Ставки игроков в том же
+// контракте - не наши и в TVL не входят. Стартовый капитал - 300K из
+// Liquidity и 200K из Reserve 17.12.2026; при новом пополнении советом
+// поправить T_ROUNDS_SEED, иначе «Result since launch» покажет его как доход.
+const T_ROUNDS = 'terra1n73g3el7a86ytmtvzds22c7h6dx6tpryrrdqeh2cmu4p3a2fcr9q79v4mp';
+const T_ROUNDS_SEED = 500_000_000_000;
 const T_TCO_TOKEN = 'terra1566znlxwke0kp9jkhe6qgapsmcfdmc7k9czh380tlx80va8zlsgqzvjtfp';
 const T_TCO_BOND  = 'terra1xnejslpfa398nn2mexv34y8737fcq998zz4dsnq74qn464lu9m4s604du5';
 const T_DRAW_WORKER = 'https://oracle-draw.vladislav-baydan.workers.dev';
@@ -386,7 +394,7 @@ async function loadTreasuryData() {
   const btn = document.getElementById('t-refresh-btn');
   if (btn) { btn.textContent='Loading…'; btn.disabled=true; }
 
-  const [price, tB, dB, wB, rB, resB, liqB, devB, cB, buyB] = await Promise.all([
+  const [price, tB, dB, wB, rB, resB, liqB, devB, cB, buyB, rH] = await Promise.all([
     tFetchPrice(),
     tFetchBal(T_WALLETS.treasury),
     tFetchBal(T_WALLETS.daily),
@@ -397,6 +405,7 @@ async function loadTreasuryData() {
     tFetchBal(T_WALLETS.dev),
     tFetchBal(T_WALLETS.circuit),
     tFetchBal(T_WALLETS.tcoBuy),
+    tFetchRoundsHouse(),
   ]);
 
   const setWallet = (balId, usdId, bal) => {
@@ -425,7 +434,11 @@ async function loadTreasuryData() {
   // Circuit добавлен в состав TVL: пул зон и кошелёк выкупа держат такие же
   // деньги протокола. На графике это даёт ступеньку в момент выкатки - смена
   // состава, а не ошибка данных.
-  const total = (tB||0)+(dB||0)+(wB||0)+(rB||0)+(resB||0)+(liqB||0)+(devB||0)+(cB||0)+(buyB||0);
+  const total = (tB||0)+(dB||0)+(wB||0)+(rB||0)+(resB||0)+(liqB||0)+(devB||0)+(cB||0)+(buyB||0)
+    // Казна раундов: 500K ушли туда из Liquidity и Reserve 17.12.2026. Без
+    // неё TVL показывал минус на эту сумму, хотя деньги на месте.
+    + (rH ? rH.house + rH.fees : 0);
+  tShowRoundsHouse(rH);
   // График берёт отсюда сегодняшнюю точку. Без этого он рисовал последний
   // СНИМОК воркера и подписывал его «now», расходясь с заголовком на сумму,
   // изменившуюся с прошлого часа.
@@ -743,6 +756,46 @@ async function tLoadMarkets() {
   } catch (e) {
     const n = document.getElementById('tm-settled');
     if (n) n.textContent = 'Markets data is not available right now';
+  }
+}
+
+// ── Rounds house: капитал казны 5-минутных раундов ─────────────────────────
+//
+// Из контракта, без оценок: {"house":{}} даёт капитал и комиссии для казны,
+// баланс контракта минус они - это ставки игроков и невыбранные выигрыши
+// (инвариант контракта: банк = house + fees + должное игрокам).
+async function tFetchRoundsHouse() {
+  const b64 = encodeURIComponent(btoa('{"house":{}}'));
+  for (const base of T_LCD) {
+    try {
+      const [r, bank] = await Promise.all([
+        fetch(`${base}/cosmwasm/wasm/v1/contract/${T_ROUNDS}/smart/${b64}`, { signal: AbortSignal.timeout(8000) }),
+        tFetchBal(T_ROUNDS),
+      ]);
+      if (!r.ok) continue;
+      const d = (await r.json()).data || {};
+      const house = Number(d.balance || 0), fees = Number(d.fees || 0);
+      return { house, fees, cap: Number(d.match_cap || 0), play: bank === null ? null : Math.max(0, bank - house - fees) };
+    } catch (e) { /* следующий узел */ }
+  }
+  return null;
+}
+
+function tShowRoundsHouse(h) {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  if (!h) { set('tr-note', 'Rounds house data is not available right now'); return; }
+  set('tr-house', tFmt(h.house));
+  set('tr-cap', h.cap ? tFmt(h.cap) : '-');
+  set('tr-seed', tFmt(T_ROUNDS_SEED));
+  set('tr-fees', tFmt(h.fees));
+  set('tr-play', h.play === null ? '-' : tFmt(h.play));
+  // Итог казны с запуска: капитал сейчас против стартового. Комиссии для
+  // казны сюда не входят - они уже не деньги казны раундов.
+  const pnl = h.house - T_ROUNDS_SEED;
+  const el = document.getElementById('tr-pnl');
+  if (el) {
+    el.textContent = (pnl > 0 ? '+' : pnl < 0 ? '-' : '') + tFmt(Math.abs(pnl));
+    el.style.color = pnl >= 0 ? '#66ffaa' : '#ff8a7a';
   }
 }
 
