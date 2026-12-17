@@ -23,7 +23,7 @@
   // Закрытый тест на mainnet: раунды видны только по ссылке ?rounds=1 (флаг
   // держится до закрытия вкладки), ?rounds=0 снимает его. Открыть всем -
   // ROUNDS_PUBLIC = true.
-  const ROUNDS_PUBLIC = false;
+  const ROUNDS_PUBLIC = true;   // открыто всем 17.12.2026
   const IS_TESTNET = typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET;
   if (!IS_TESTNET && !ROUNDS_PUBLIC) {
     try {
