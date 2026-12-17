@@ -25,7 +25,9 @@
     }
 
     try { sessionStorage.setItem('currentPage', page); } catch(e) {}
-    window.location.replace('/');
+    // Параметры адреса (?rounds=1, ?testnet=1) идут дальше: раньше
+    // перенаправление на / их теряло, и закрытый вход раундов не включался.
+    window.location.replace('/' + window.location.search);
   </script>
 </head>
 <body></body>
