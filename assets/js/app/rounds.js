@@ -15,10 +15,24 @@
   const NET = (typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET)
     ? { contract: 'terra1dq50n8a6dg76hnj46t056xjtx4evmfdctyxjh2w2f6m0kuskh00qxzy84t', houseMax: 500,
         worker: 'https://oracle-rounds-keeper.vladislav-baydan.workers.dev' }
-    : { contract: '', houseMax: 50000,      // mainnet: адрес появится после деплоя
+    : { contract: 'terra1n73g3el7a86ytmtvzds22c7h6dx6tpryrrdqeh2cmu4p3a2fcr9q79v4mp', houseMax: 50000,   // code 11786, 17.12.2026
         worker: 'https://oracle-rounds-keeper-main.vladislav-baydan.workers.dev' };
   // houseMax - потолок ответной ставки казны (MATCH_MAX_ULUNA у керпера), LUNC.
   if (!NET.contract) return;
+
+  // Закрытый тест на mainnet: раунды видны только по ссылке ?rounds=1 (флаг
+  // держится до закрытия вкладки), ?rounds=0 снимает его. Открыть всем -
+  // ROUNDS_PUBLIC = true.
+  const ROUNDS_PUBLIC = false;
+  const IS_TESTNET = typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET;
+  if (!IS_TESTNET && !ROUNDS_PUBLIC) {
+    try {
+      const q = new URLSearchParams(location.search).get('rounds');
+      if (q === '1') sessionStorage.setItem('rdOpen', '1');
+      if (q === '0') sessionStorage.removeItem('rdOpen');
+      if (sessionStorage.getItem('rdOpen') !== '1') return;
+    } catch (e) { return; }
+  }
 
   // Что казна готова поставить прямо сейчас (oracle-rounds-keeper /house): долю f
   // от ставок игроков, но не меньше порога (половины); не может - не ставит,
