@@ -987,7 +987,10 @@
         const epochs = (positions[a.id] || []).filter((p) => !p.claimed && Number(p.payout) > 0).map((p) => p.epoch);
         if (!epochs.length) continue;
         const hash = await window.sendExecuteContract(w, NET.contract, { claim: { asset: a.id, epochs } }, [],
-          `oracle-rounds: collect ${a.id}`, PROPHECY_CHAIN, 300000 + epochs.length * 40000);
+          // На mainnet выплата одного раунда заняла 341,315 газа (на rebel-2
+          // меньше): прежний лимит 340,000 ронял Collect. Запас ~35%; комиссия
+          // считается от лимита, поэтому без лишнего.
+          `oracle-rounds: collect ${a.id}`, PROPHECY_CHAIN, 420000 + epochs.length * 50000);
         if (typeof mkTrack === 'function') await mkTrack(hash, 'Payout', () => {});
       }
     } catch (e) { toast(e.message || 'Transaction failed', 'err'); }
