@@ -2,6 +2,16 @@
 <html lang="en">
 <head>
   <meta name="oracle-build" content="d9766c8716 2026-09-24">
+  <script>
+    // Закрытый вход раундов: ?rounds=1 / ?rounds=0 читается до роутера.
+    // Роутер при загрузке переписывает адрес на /markets без параметров, и
+    // rounds.js, который грузится позже, флага уже не видел.
+    try {
+      var rq = new URLSearchParams(location.search).get('rounds');
+      if (rq === '1') sessionStorage.setItem('rdOpen', '1');
+      if (rq === '0') sessionStorage.removeItem('rdOpen');
+    } catch (e) {}
+  </script>
   <script src="/assets/js/oa.js?v=3d6762d70a" defer></script>
   <meta charset="UTF-8">
   <!-- Forces all relative asset paths (assets/js/app.js etc, no leading
@@ -1853,7 +1863,7 @@
   <script src="assets/js/app/markets-activity.js?v=202611152000"></script>
   <script src="assets/js/app/markets-live.js?v=d3e60f59d0"></script>
   <script src="assets/js/app/markets-paywith.js?v=202611160300"></script>
-  <script src="assets/js/app/rounds.js?v=rd20261217"></script>
+  <script src="assets/js/app/rounds.js?v=rd20261217b"></script>
   <script src="assets/js/app/hooks.js?v=964ff0ca9b"></script>
   <script src="assets/js/profile.js?v=f489dfa6b2"></script>
   <script src="assets/js/reputation.js?v=0699280804"></script>
