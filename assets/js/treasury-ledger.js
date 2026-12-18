@@ -48,6 +48,28 @@
     'terra1549z8zd9hkggzlwf0rcuszhc9rs9fxqfy2kagt': { n: 'Treasury (old)', g: 'treasury' },
     'terra152lcj50e47865dwrc9u3u67rnrm6kpfnwejdjl': { n: 'Weekly pool (old)', g: 'draw' },
     'terra1qkewzj0jr9x9vyv38vtspfww6ugvznejapsxhl': { n: 'Daily pool (old)', g: 'draw' },
+    'terra1amp68zg7vph3nq84ummnfma4dz753ezxfqa9px': { n: 'Daily pool (old)', g: 'draw' },
+    'terra1p5l6q95kfl3hes7edy76tywav9f79n6xlkz6qz': { n: 'Weekly pool (old)', g: 'draw' },
+    'terra1ty6fxd9u0jzae5lpzcs56rfclxg4q32hw5x4ce': { n: 'REP Rewards (old)', g: 'treasury' },
+    'terra10q6syec2e27x8g76a0mvm3frgvarl5dz27a2jz': { n: 'Reserve (old)', g: 'treasury' },
+    'terra1gukarslv6c8n0s2259822l7059putpqxz405su': { n: 'Liquidity (old)', g: 'treasury' },
+    'terra17g55uzkm6cr5fcl3vzcrmu73v8as4yvf2kktzr': { n: 'Development (old)', g: 'treasury' },
+    'terra1lkcsxf2et3s64uwemyy257n0dcep0al40a4m55': { n: 'Circuit pool (old)', g: 'circuit' },
+    'terra1x3axkacpes4d8q2svfeneqdtv8rvcvccrn66j5': { n: 'TCO buyback (old)', g: 'circuit' },
+    'terra1w3f09yqcna09hgc562azuze8x4qdvnzanz429cwycm84m8lygffskwcu58': { n: 'Markets contract (v0.1)', g: 'markets', contract: 'markets' },
+    // Operator keys: they only spend gas, funded from Development. Named so a
+    // top-up reads as one, but they are not protocol money (external).
+    'terra17k8hlrtvqxu4zl69srzzckzujj0w45m9gn3zsu': { n: 'Pool keeper', g: 'draw', op: 1, external: 1 },
+    'terra1n5uz3387jtg0nj0rl9zfrgvzjr6zpa6n0u722p': { n: 'Pool keeper (old)', g: 'draw', op: 1, external: 1 },
+    'terra16v2ukk7dh2hvq73yksm63yxtdkd3tpljd79pa3': { n: 'Rounds keeper', g: 'rounds', op: 1, external: 1 },
+    'terra1y8q5x0ysvyhzu9hw0ncqm6ccdv46mnscam4tzz': { n: 'Markets resolver', g: 'markets', op: 1, external: 1 },
+    'terra1x2xf2n9kdeky2ua8ygqkp8carwqhg4cxf9pcgk': { n: 'Reputation attestor', g: 'treasury', op: 1, external: 1 },
+    'terra1thxa6l2es6tztvguzg8zn7hn9dqls9fjt3pjq8': { n: 'Code deployer', g: 'treasury', op: 1, external: 1 },
+    'terra1chwts59srj665gpz2xzd3qd7ppx8xht4k7g8wx': { n: 'Council signer', g: 'treasury', op: 1, external: 1 },
+    'terra1e44lprp0u2efr6m4e8t6r78y2pj2zawmwh0wj2': { n: 'Contract admin', g: 'treasury', op: 1, external: 1 },
+    'terra17gk9l2zmpkh0pxk5qg4fct4yvapet7cm9kpmuu': { n: 'Reputation admin', g: 'treasury', op: 1, external: 1 },
+    'terra10zptfez4jdvakrhu58q4nqj2te7mnpewqhu27a': { n: 'TCO burn wallet (old)', g: 'circuit', op: 1, external: 1 },
+    'terra1pj6t6v4czktz7znzq8xk2ny2yh7pdwen4jw8z4zz86zrac6ur9vqqkwcls': { n: 'Oracle Score contract', g: 'qa', external: 1 },
   };
   // Chain module accounts: sha256(name)[:20]. Gas fees and burn tax land here.
   const MODULES = new Set([
@@ -148,7 +170,7 @@
     // Aggregate edges by pair; drop gas/tax and self-transfers.
     const pairs = new Map();
     for (const e of edgesOf(resp)) {
-      if (e.from === e.to || MODULES.has(e.to) || MODULES.has(e.from)) continue;
+      if (!e.amt || e.from === e.to || MODULES.has(e.to) || MODULES.has(e.from)) continue;
       if (!isProto(e.from) && !isProto(e.to)) continue;
       const k = e.from + '>' + e.to;
       pairs.set(k, (pairs.get(k) || 0) + e.amt);
@@ -183,7 +205,8 @@
     } else if (c === 'markets') {
       const map = { predict: 'prediction placed', bet: 'prediction placed', create: 'market created (bond)', claim: 'winnings collected',
         settle: 'market settled', finalize: 'market settled', resolve: 'market settled', void: 'market voided', refund: 'refund',
-        challenge: 'outcome challenged', propose: 'outcome proposed', promote: 'market promoted' };
+        challenge: 'outcome challenged', propose: 'outcome proposed', promote: 'market promoted',
+        fund_boost: 'new-market fund topped up' };
       label = 'Markets · ' + (map[exec.key] || humanKey(exec.key));
       group = 'markets';
     } else if (c === 'court') {
@@ -219,6 +242,17 @@
                && Math.abs(inn - 5000e6) <= 5000e6 * 0.08) {
       label = 'DAO Chat · message';
       group = 'qa';
+    } else if (edges.length && edges.every((e) => e.dir === 'move' && /\(old\)|v0\.1/.test(who(e.from)))) {
+      // Key rotation (24 Oct 2026) and the move of the pools to contracts (31 Aug 2026)
+      const e0 = edges[0];
+      label = (/migrate/i.test(memo) ? 'Migration · ' : 'Key rotation · ') + who(e0.from) + ' → ' + who(e0.to);
+      group = A[e0.to].g;
+    } else if (send && isProto(send.from) && A[send.to] && A[send.to].op) {
+      label = who(send.from) + ' · gas for ' + who(send.to);
+      group = A[send.from].g;
+    } else if (send && isProto(send.to) && A[send.from] && A[send.from].op) {
+      label = who(send.from) + ' · returned to ' + who(send.to);
+      group = A[send.to].g;
     } else if (send && isProto(send.from) && isProto(send.to)) {
       const f = who(send.from), t = who(send.to);
       if (f === 'Protocol Treasury' && /Rewards|Reserve|Liquidity|Development/.test(t)) label = 'Treasury split · to ' + t;
