@@ -952,42 +952,74 @@ async function loadStatsData() {
 function renderHowItWorksHTML() {
   const ranks = typeof RANKS !== 'undefined' ? RANKS : [];
 
-  // Способы заработать REP. Числа сверены с конфигом контракта oracle-score
-  // 20 сентября 2026 (запрос actions, веса в микроединицах).
+  // Способы заработать REP, по группам. Числа сверены с конфигом контракта
+  // oracle-score (запрос actions, веса в микроединицах) и с константами
+  // scripts/rounds-rep.js для раундов.
   //
-  // Пятый элемент - поясняющая строка. Она ВИДНА ВСЕГДА, а не по наведению:
-  // на телефоне наведения нет, а именно эти правила и приводили к неверным
-  // ожиданиям. Пустая строка - карточка остаётся двухстрочной, как была.
-  const EARN = [
-    ['Ask a question',    '+40 REP per question', 'assets/img/icons/ask.webp',         '168,85,247',
-     'Basic and Priority both earn 40. The tier changes the price and draw entries, not the REP.'],
-    ['Answer a question', '+40 REP, then +10',    'assets/img/icons/chat.webp',        '34,211,238',
-     'First 3 answers each UTC day earn 40 REP. Answers 4 to 10 earn 10. Nothing beyond that until the day rolls over.'],
-    ['Answer accepted',   '+60 REP when chosen',  'assets/img/icons/reputation.webp',  '34,197,94', ''],
-    // Рынки: REP начисляет керпер рынков через Worker. Порог совпадает с
-    // MARKET_REP_MIN_LOSING керпера (300,000 LUNC по умолчанию).
-    ['Market that played out', '+40 REP per market', 'assets/img/icons/markets.webp', '139,92,246',
-     'Create a market that settles with predictions on both sides and at least 300,000 LUNC on the losing side.'],
-    // Раунды: суточный грант scripts/rounds-rep.js. Числа совпадают с
-    // константами скрипта (VOLUME_STEP, VOLUME_MAX, STREAK_*, DAY_MAX).
-    ['5-minute rounds',   '+1 REP per 50K LUNC',  'assets/img/icons/m-volume.webp',    '0,212,255',
-     '+1 REP for every 50,000 LUNC in rounds that played out, up to 20 a day. Five correct calls in a row, each 10,000 LUNC or more on one side, add +10 once a day. Refunded rounds do not count. Credited the next day.'],
-    ['Circuit round',     '+2 to 6.5 REP',        'assets/img/icons/t-circuit.webp',   '56,217,208', ''],
-    ['Upvote received',   '+20 REP per upvote',   'assets/img/icons/p-upvotes.webp',   '245,197,66',
-     'Only upvotes on answers are scored. Upvotes on questions are shown but earn nothing.'],
-    ['Chat message',      '+5 REP per message',   'assets/img/icons/p-messages.webp',  '76,125,255',
-     'Each message costs 5,000 LUNC.'],
-    ['Mint Common',       '+25 REP per mint',     '/draw-app/nfts/common-sm.webp',      '200,205,216', ''],
-    ['Mint Rare',         '+125 REP per mint',    '/draw-app/nfts/rare-sm.webp',        '77,155,255', ''],
-    ['Mint Legendary',    '+250 REP per mint',    '/draw-app/nfts/legendary-sm.webp',   '244,191,77', ''],
+  // Каждая карточка строится одинаково: иконка и крупная цифра REP сверху,
+  // название, одно правило простыми словами, внизу чипы с лимитами. Правило
+  // видно всегда, а не по наведению: на телефоне наведения нет.
+  // span - сколько колонок занимает карточка в сетке из четырёх, чтобы
+  // каждая группа заполняла ряд целиком.
+  const EARN_GROUPS = [
+    { title: 'Questions & answers', note: 'The core of Oracle: ask, answer, help others', items: [
+      { k: 'Ask a question', big: '+40', ic: 'assets/img/icons/ask.webp', c: '168,85,247',
+        rule: 'Basic and Priority earn the same. The tier changes the price and draw entries, not the REP.' },
+      { k: 'Answer a question', big: '+40', ic: 'assets/img/icons/chat.webp', c: '34,211,238',
+        rule: 'For each of your first 3 answers of the UTC day. Answers 4 to 10 earn +10, later ones 0.',
+        tags: ['3 per question a day'] },
+      { k: 'Answer accepted', big: '+60', ic: 'assets/img/icons/reputation.webp', c: '34,197,94',
+        rule: 'When the person who asked marks your answer as the one that helped.' },
+      { k: 'Upvote received', big: '+20', ic: 'assets/img/icons/p-upvotes.webp', c: '245,197,66',
+        rule: 'For upvotes on your answers from wallets with paid on-chain history.',
+        tags: ['Answers only', '20 votes a day per voter'] },
+    ] },
+    // Рынки - керпер рынков через Worker (порог MARKET_REP_MIN_LOSING);
+    // раунды - суточный грант scripts/rounds-rep.js.
+    { title: 'Predictions & games', note: 'Markets, 5-minute rounds and Circuit', items: [
+      { k: '5-minute rounds', big: '+1', unit: 'REP per 50K LUNC', ic: 'assets/img/icons/m-volume.webp', c: '0,212,255', span: 2,
+        rule: 'For volume in rounds that played out to UP or DOWN. Refunded rounds and the house\'s stakes do not count. A streak counts one-sided calls of 10,000+ LUNC. Credited the next day.',
+        tiers: [
+          ['Volume, up to 20 a day', '+1 / 50K'],
+          ['Streak: 5 correct in a row', '+10'],
+          ['Daily maximum', '30 REP'],
+        ] },
+      { k: 'Market that played out', big: '+40', ic: 'assets/img/icons/markets.webp', c: '139,92,246',
+        rule: 'To the creator, when the market settles with predictions on both sides.',
+        tags: ['300K+ LUNC on the losing side'] },
+      { k: 'Circuit round', big: '+2-6.5', ic: 'assets/img/icons/t-circuit.webp', c: '56,217,208',
+        rule: 'For taking part in a round that drew, not for winning it: 2 for the round plus 0.5 for each of your first 5 zones and 0.2 for the next 10.',
+        tags: ['Round must reach 20 zones'] },
+    ] },
+    { title: 'Community & Oracle Draw', note: 'Paid actions that fund the protocol', items: [
+      { k: 'Chat message', big: '+5', ic: 'assets/img/icons/p-messages.webp', c: '76,125,255',
+        rule: 'Every message is written on chain and costs 5,000 LUNC.', tags: ['No daily limit'] },
+      { k: 'Oracle Draw mint', ic: 'assets/img/icons/draw.webp', c: '244,191,77', span: 3,
+        rule: 'Every Oracle Mask you mint earns REP by tier and enters the draw you choose.',
+        tiers: [
+          ['Common', '+25', '/draw-app/nfts/common-sm.webp', '200,205,216'],
+          ['Rare', '+125', '/draw-app/nfts/rare-sm.webp', '77,155,255'],
+          ['Legendary', '+250', '/draw-app/nfts/legendary-sm.webp', '244,191,77'],
+        ] },
+    ] },
   ];
 
-  const earn = EARN.map(([k, v, ic, c, h]) =>
-    '<div class="earn' + (h ? ' has-h' : '') + '" style="--c:' + c + '">' +
-    '<img src="' + ic + '" alt="" loading="lazy">' +
-    '<div class="k">' + k + '</div><div class="v">' + v + '</div>' +
-    (h ? '<div class="h">' + h + '</div>' : '') +
-    '</div>').join('');
+  const earnCard = (it) =>
+    '<div class="ec' + (it.span ? ' s' + it.span : '') + '" style="--c:' + it.c + '">' +
+      '<div class="ec-top"><img src="' + it.ic + '" alt="" loading="lazy">' +
+        (it.big ? '<div class="ec-big">' + it.big + '<small>' + (it.unit || 'REP') + '</small></div>' : '') +
+      '</div>' +
+      '<div class="ec-k">' + it.k + '</div>' +
+      '<p class="ec-r">' + it.rule + '</p>' +
+      (it.tiers ? '<div class="ec-tiers">' + it.tiers.map(([n, v, img, c]) =>
+        '<div class="ec-tier" style="--t:' + (c || it.c) + '">' + (img ? '<img src="' + img + '" alt="" loading="lazy">' : '') +
+        '<span>' + n + '</span><b>' + v + (img ? ' REP' : '') + '</b></div>').join('') + '</div>' : '') +
+      (it.tags ? '<div class="ec-tags">' + it.tags.map((t) => '<span>' + t + '</span>').join('') + '</div>' : '') +
+    '</div>';
+
+  const earn = EARN_GROUPS.map((g) =>
+    '<div class="eg"><div class="eg-h"><b>' + g.title + '</b><span>' + g.note + '</span></div>' +
+    '<div class="eg-grid">' + g.items.map(earnCard).join('') + '</div></div>').join('');
 
   // Лестница рангов. INITIATE пропускаем - это стартовое состояние, а не ступень.
   const asc = ranks.slice(1).map(r =>
@@ -1014,8 +1046,8 @@ function renderHowItWorksHTML() {
     </section>
 
     <section class="card">
-      <h3 class="sec inline">How REP is earned</h3>
-      <div class="earn-grid">${earn}</div>
+      <h3 class="sec inline">How REP is earned <span>REP is recorded on chain in the Oracle Score contract</span></h3>
+      <div class="earn-groups">${earn}</div>
     </section>
 
     <section class="card">
@@ -1026,6 +1058,7 @@ function renderHowItWorksHTML() {
         <li>Upvotes grant REP only from a wallet with paid on-chain history.</li>
         <li>Voting is capped at 20 votes per day per wallet.</li>
         <li>Self-votes on your own questions and answers are blocked.</li>
+        <li>5-minute rounds earn REP for volume, not for each prediction: the house always takes the empty side, so REP per prediction could be farmed with the minimum stake.</li>
       </ul>
     </section>
 
