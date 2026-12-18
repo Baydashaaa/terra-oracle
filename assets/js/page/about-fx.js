@@ -205,14 +205,12 @@
   // ---------- tilt + hero drift ----------
   function tilt() {
     if (reduced || !window.matchMedia('(hover:hover)').matches) return;
-    $$('#page-about .ab-mod, #page-about .ab-card').forEach(function (c) {
+    $$('#page-about .ab-mod, #page-about .ab-card, #page-about .ab-stat').forEach(function (c) {
       c.addEventListener('pointermove', function (e) {
         var r = c.getBoundingClientRect();
         var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
         c.style.setProperty('--ry', (x * 7).toFixed(2) + 'deg');
         c.style.setProperty('--rx', (-y * 7).toFixed(2) + 'deg');
-        c.style.setProperty('--mx', ((x + 0.5) * 100).toFixed(1) + '%');
-        c.style.setProperty('--my', ((y + 0.5) * 100).toFixed(1) + '%');
       });
       c.addEventListener('pointerleave', function () {
         c.style.removeProperty('--rx'); c.style.removeProperty('--ry');

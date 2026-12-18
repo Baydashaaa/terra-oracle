@@ -92,6 +92,10 @@
   box-shadow:var(--ab-panel-sh) !important;
   transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
 }
+#page-about :is(.ab-mod,.ab-card,.ab-stat):hover{
+  box-shadow:var(--ab-panel-sh),0 0 0 1px rgba(var(--c,168,85,247),.45),0 18px 40px -20px rgba(var(--c,168,85,247),.55) !important;
+}
+
 /* icons sit in a recessed socket tinted by the module colour */
 #page-about .ab-mod img,
 #page-about .ab-card .ab-ic,
