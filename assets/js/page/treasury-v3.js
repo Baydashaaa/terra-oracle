@@ -57,31 +57,6 @@
     g.querySelector('.trv-track > i').style.width = (f * 100).toFixed(1) + '%';
   }
 
-  // Donut of where the TVL sits. Arcs are circles with a dash pattern,
-  // rotated to start at 12 o'clock; a small gap separates the segments.
-  var RING_KEYS = ['wallets', 'pools', 'house', 'buyback'];
-  var RING_C = 2 * Math.PI * 84;
-  var ringSig = '';
-  function ring(pg, g, total) {
-    var svg = pg.querySelector('#trv-ring'); if (!svg || !(total > 0)) return;
-    var sig = RING_KEYS.map(function (k) { return Math.round((g[k] || 0) / total * 1000); }).join(',');
-    if (sig === ringSig) return;
-    ringSig = sig;
-    var segs = svg.querySelector('.trv-ring-segs'), glow = svg.querySelector('.trv-ring-glow');
-    var html = '', off = 0, gap = 3;
-    RING_KEYS.forEach(function (k) {
-      var len = Math.max(0, (g[k] || 0) / total * RING_C);
-      if (len <= 0) return;
-      var vis = Math.max(1.5, len - gap);
-      html += '<circle class="trv-arc" data-k="' + k + '" cx="100" cy="100" r="84" ' +
-        'stroke-dasharray="' + vis.toFixed(2) + ' ' + (RING_C - vis).toFixed(2) + '" ' +
-        'stroke-dashoffset="' + (-off).toFixed(2) + '"/>';
-      off += len;
-    });
-    segs.innerHTML = html; glow.innerHTML = html;
-    svg.classList.remove('drawn'); void svg.getBoundingClientRect(); svg.classList.add('drawn');
-  }
-
   function tick() {
     var pg = $('page-treasury');
     if (!pg || !pg.classList.contains('trv')) return;
@@ -98,7 +73,6 @@
     var total = 0;
     Object.keys(g).forEach(function (k) { if (isFinite(g[k])) total += g[k]; });
 
-    ring(pg, g, total);
     Object.keys(g).forEach(function (k) {
       var v = g[k], share = total > 0 && isFinite(v) ? v / total : 0;
       var row = pg.querySelector('#trv-comp a[data-k="' + k + '"]');

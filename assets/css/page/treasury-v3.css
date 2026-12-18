@@ -363,3 +363,58 @@
   .trv-tvl-main{grid-template-rows:auto 220px auto}
   .trv-ring{width:220px;height:220px}
 }
+
+/* ring v2 (treasury-ring.js): outer parts ring, hover focus, sweep ------- */
+.trv-ring{width:260px;height:260px}
+.trv-tvl-main{grid-template-rows:auto 260px auto}
+.trv-ring-track2{fill:none;stroke:rgba(255,255,255,.04);stroke-width:5}
+.trv-arc{cursor:pointer;pointer-events:stroke;transition:stroke-width .35s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.trv-arc.hot{stroke-width:24}
+.trv-arc.dim{opacity:.18}
+.trv-ring-glow .trv-arc{pointer-events:none}
+.trv-ring-glow .trv-arc.hot{opacity:1;stroke-width:28}
+.trv-ring-glow .trv-arc.dim{opacity:0}
+.trv-part{fill:none;stroke-width:5;stroke:var(--s);opacity:.55;cursor:pointer;pointer-events:stroke;transition:opacity .3s,stroke-width .3s}
+.trv-part.dim{opacity:.1}
+.trv-part.hot{opacity:1;stroke-width:8}
+.trv-ring-sweep{fill:none;stroke:#fff;stroke-width:16;opacity:.09;pointer-events:none;
+  stroke-dasharray:26 502;animation:trv-sweep 6s linear infinite}
+@keyframes trv-sweep{to{stroke-dashoffset:-528}}
+.trv-tvl-main.is-focus .trv-ring-sweep{opacity:0}
+.trv-ring-in{pointer-events:none;transition:fill .3s}
+.trv-tvl-main.is-focus .trv-ring-in{fill:rgba(4,6,18,.8)}
+
+/* centre: total by default, the focused part on hover */
+.trv-tvl-fig{transition:opacity .25s,transform .25s}
+.trv-focus{position:relative;z-index:2;grid-row:2;grid-column:1;align-self:center;display:flex;flex-direction:column;align-items:center;
+  max-width:150px;text-align:center;opacity:0;transform:scale(.9);transition:opacity .25s,transform .25s;pointer-events:none}
+.trv-focus b{font:700 46px/1 var(--dis,'Chakra Petch',sans-serif);color:var(--s,#fff);text-shadow:0 0 24px var(--s,transparent)}
+.trv-focus span{margin-top:8px;font:700 15px/1 var(--dis,'Chakra Petch',sans-serif);color:#fff;font-variant-numeric:tabular-nums}
+.trv-focus em{margin-top:6px;font-style:normal;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--trv-ink2)}
+.trv-tvl-main.is-focus .trv-tvl-fig{opacity:0;transform:scale(.9)}
+.trv-tvl-main.is-focus .trv-focus{opacity:1;transform:none}
+
+/* tiles: lit when focused, dimmed otherwise, breakdown replaces the caption */
+.trv-comp a{grid-template-areas:"n e" "b b" "m m"}
+.trv-comp a.on{transform:translateY(-3px);border-color:color-mix(in srgb,var(--s) 70%,transparent);
+  box-shadow:0 14px 34px -18px var(--s),inset 0 0 0 1px color-mix(in srgb,var(--s) 30%,transparent)}
+.trv-comp a.off{opacity:.45}
+.trv-comp a small,.trv-ct-parts{grid-area:m;transition:opacity .25s}
+.trv-ct-parts{display:flex;flex-wrap:wrap;gap:3px 12px;opacity:0;pointer-events:none}
+.trv-ct-parts i{font-style:normal;display:inline-flex;gap:5px;font-size:11px;color:var(--trv-ink2)}
+.trv-ct-parts i b{font:700 11px/1.35 var(--dis,'Chakra Petch',sans-serif);color:#fff}
+.trv-comp a.on small{opacity:0}
+.trv-comp a.on .trv-ct-parts{opacity:1}
+
+/* chart tooltip inside the plot instead of above the card */
+#page-treasury .tvc-tip{top:34px !important;transform:translate(-50%,0) !important;box-shadow:0 10px 24px -10px rgba(0,0,0,.8)}
+
+@media (prefers-reduced-motion:reduce){
+  .trv-ring-sweep{animation:none;opacity:0}
+  .trv-ring.drawn .trv-ring-segs,.trv-ring.drawn .trv-ring-glow{animation:none}
+}
+@media (max-width:520px){
+  .trv-ring{width:230px;height:230px}
+  .trv-tvl-main{grid-template-rows:auto 230px auto}
+}
+.trv-comp a{min-height:142px;align-content:start}

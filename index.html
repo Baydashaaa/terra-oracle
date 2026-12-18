@@ -64,7 +64,7 @@
   <link rel="stylesheet" href="assets/css/page/ui-fix.css?v=1">
   <link rel="stylesheet" href="assets/css/mod-cards.css?v=202611181100">
   <link rel="stylesheet" href="assets/css/readability.css?v=202611180710">
-  <link rel="stylesheet" href="assets/css/page/treasury-v3.css?v=20261218d">
+  <link rel="stylesheet" href="assets/css/page/treasury-v3.css?v=20261218e">
   <link rel="stylesheet" href="assets/css/page/home-live.css?v=659424da2d">
   <script src="assets/js/seasonal.js?v=4e7c2e0048"></script>
   <script src="assets/js/seasonal-thanksgiving.js?v=73e5617729"></script>
@@ -1051,22 +1051,26 @@
   <section class="trv-tvl">
     <div class="trv-tvl-main">
       <div class="trv-lbl">Total value held</div>
-      <svg class="trv-ring" id="trv-ring" viewBox="0 0 200 200" aria-hidden="true">
-        <defs><filter id="trvGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+      <svg class="trv-ring" id="trv-ring" viewBox="-12 -12 224 224" role="img" aria-label="Where the protocol's LUNC sits">
+        <defs><filter id="trvGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter></defs>
         <circle class="trv-ring-bg" cx="100" cy="100" r="84"/>
+        <circle class="trv-ring-track2" cx="100" cy="100" r="104"/>
         <g class="trv-ring-glow" filter="url(#trvGlow)"></g>
         <g class="trv-ring-segs"></g>
+        <g class="trv-ring-parts"></g>
+        <circle class="trv-ring-sweep" cx="100" cy="100" r="84"/>
         <circle class="trv-ring-in" cx="100" cy="100" r="70"/>
       </svg>
       <div class="trv-tvl-fig" id="t-total-tvl">-</div>
+      <div class="trv-focus" aria-live="polite"><b></b><span></span><em></em></div>
       <div class="trv-tvl-sub"><span id="t-total-usd">-</span><span id="t-tvl-delta" style="display:none"></span></div>
     </div>
 
     <div class="trv-comp" id="trv-comp">
-      <a href="#trv-s1" data-k="wallets"><span class="trv-ct-n">Treasury wallets</span><b>-</b><em>-</em><small>Treasury, rewards, reserve, liquidity, dev</small><s></s></a>
-      <a href="#trv-s2" data-k="pools"><span class="trv-ct-n">Prize pools</span><b>-</b><em>-</em><small>Daily, Weekly and Circuit</small><s></s></a>
-      <a href="#trv-s3" data-k="house"><span class="trv-ct-n">Rounds house</span><b>-</b><em>-</em><small>Capital of the 5-minute rounds</small><s></s></a>
-      <a href="#trv-s4" data-k="buyback"><span class="trv-ct-n">TCO buyback</span><b>-</b><em>-</em><small>LUNC waiting to buy TCO</small><s></s></a>
+      <a href="#trv-s1" data-k="wallets"><span class="trv-ct-n">Treasury wallets</span><b>-</b><em>-</em><small>Treasury, rewards, reserve, liquidity, dev</small><span class="trv-ct-parts"></span><s></s></a>
+      <a href="#trv-s2" data-k="pools"><span class="trv-ct-n">Prize pools</span><b>-</b><em>-</em><small>Daily, Weekly and Circuit</small><span class="trv-ct-parts"></span><s></s></a>
+      <a href="#trv-s3" data-k="house"><span class="trv-ct-n">Rounds house</span><b>-</b><em>-</em><small>Capital of the 5-minute rounds</small><span class="trv-ct-parts"></span><s></s></a>
+      <a href="#trv-s4" data-k="buyback"><span class="trv-ct-n">TCO buyback</span><b>-</b><em>-</em><small>LUNC waiting to buy TCO</small><span class="trv-ct-parts"></span><s></s></a>
     </div>
   </section>
 
@@ -1824,7 +1828,8 @@
   <script src="assets/js/treasury.js?v=bb04e80308"></script>
   <script src="assets/js/treasury-ledger.js?v=45f90d7dcd"></script>
   <script src="assets/js/treasury-chart.js?v=42499f9bfd"></script>
-  <script src="assets/js/page/treasury-v3.js?v=a84f5cc8f9" defer></script>
+  <script src="assets/js/page/treasury-v3.js?v=9cce340148" defer></script>
+  <script src="assets/js/page/treasury-ring.js?v=fc26bd2d9c" defer></script>
   <script src="assets/js/page/home-live.js?v=e666bb9038" defer></script>
   <script src="assets/js/signAction.js?v=b5b226fdd5"></script>
   <!-- Клиент контракта Oracle Mask: источник списка NFT вместо nft.lunc.tools -->
