@@ -92,16 +92,6 @@
   box-shadow:var(--ab-panel-sh) !important;
   transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
 }
-#page-about :is(.ab-mod,.ab-card,.ab-stat)::before{
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:0;
-  background:radial-gradient(260px circle at var(--mx,50%) var(--my,0%),rgba(var(--c,168,85,247),.18),transparent 60%);
-  transition:opacity .3s ease;
-}
-#page-about :is(.ab-mod,.ab-card,.ab-stat):hover::before{opacity:1}
-#page-about :is(.ab-mod,.ab-card,.ab-stat):hover{
-  box-shadow:var(--ab-panel-sh),0 0 0 1px rgba(var(--c,168,85,247),.45),0 18px 40px -20px rgba(var(--c,168,85,247),.55) !important;
-}
-
 /* icons sit in a recessed socket tinted by the module colour */
 #page-about .ab-mod img,
 #page-about .ab-card .ab-ic,
@@ -158,7 +148,13 @@
   grid-template-columns:48px minmax(0,1fr) auto !important;padding:14px 18px !important;border-radius:16px !important;
   background:var(--ab-well) !important;box-shadow:var(--ab-well-sh);border:1px solid transparent !important;
 }
-#page-about .lp-row:hover{transform:translateX(3px)}
+#page-about .lp-row,#page-about .lp-row:hover{transform:none !important}
+#page-about .ab-rv .lp-row{transition:opacity .55s ease calc(var(--i,0) * 70ms + 120ms),translate .65s cubic-bezier(.2,.7,.2,1) calc(var(--i,0) * 70ms + 120ms),background .3s ease,box-shadow .3s ease !important}
+/* every step keeps its full height, only the light moves: no jump on switch */
+#page-about .lp-d,#page-about .lp-chips{max-height:none !important;opacity:.55 !important;margin-top:5px !important;transition:opacity .3s ease !important}
+#page-about .lp-chips{margin-top:9px !important}
+#page-about .lp-row.on .lp-d,#page-about .lp-row.on .lp-chips{opacity:1 !important}
+#page-about .lp-row:not(.on):hover .lp-d{opacity:.8 !important}
 #page-about .lp-row.on{
   background:linear-gradient(100deg,rgba(var(--c),.2),rgba(var(--c),.03) 65%) padding-box,
              linear-gradient(#0e0f2c,#0e0f2c) padding-box,
@@ -171,8 +167,6 @@
 }
 #page-about .lp-body b{font:600 15px/1.2 'Chakra Petch',sans-serif !important;letter-spacing:.02em}
 #page-about .lp-d{color:#aab3dc !important}
-#page-about .lp-row.on .lp-d{max-height:96px !important}
-#page-about .lp-row.on .lp-chips{max-height:90px !important}
 #page-about .lp-chips i{border-radius:99px !important;box-shadow:inset 0 0 0 1px rgba(var(--c),.4)}
 #page-about .lp-n{
   width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-size:13px !important;

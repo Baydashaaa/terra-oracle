@@ -205,7 +205,7 @@
   // ---------- tilt + hero drift ----------
   function tilt() {
     if (reduced || !window.matchMedia('(hover:hover)').matches) return;
-    $$('#page-about .ab-mod, #page-about .ab-card, #page-about .ab-stat').forEach(function (c) {
+    $$('#page-about .ab-mod, #page-about .ab-card').forEach(function (c) {
       c.addEventListener('pointermove', function (e) {
         var r = c.getBoundingClientRect();
         var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
