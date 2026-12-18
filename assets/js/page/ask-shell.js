@@ -105,7 +105,7 @@
 
     if (isLocked()) {
       // Надпись и состояние берём у боевой кнопки оплаты, её ведёт sign.js
-      var label = (pay && pay.textContent.trim()) || 'Pay & Unlock';
+      var label = ((pay && pay.textContent.trim()) || 'Pay & Unlock').replace(/\s*(\u2192|->|&rarr;)\s*$/, '');
       var html = label + ' ' + ARROW;
       if (btn.innerHTML !== html) btn.innerHTML = html;
       if (btn.type !== 'button') btn.type = 'button';

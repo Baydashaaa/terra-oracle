@@ -1,0 +1,251 @@
+/* Ask Oracle in the site's console language.
+   Loaded last. Visual only: sign.js and ask-shell.js still drive the
+   tiers, prices, payment and the form; nothing here changes markup they read.
+   Vocabulary as in treasury-v2 / topbar-dock: lit glass panels, recessed
+   wells, raised violet keys, Chakra Petch for titles and figures. */
+
+#page-ask{
+  --ak-panel:linear-gradient(180deg,#14143a,#090b1d) padding-box,
+             linear-gradient(180deg,rgba(175,155,255,.34),rgba(120,110,230,.06) 60%,rgba(120,110,230,.16)) border-box;
+  --ak-panel-sh:inset 0 1px 0 rgba(255,255,255,.07),0 20px 44px -26px rgba(0,0,0,.95);
+  --ak-well:linear-gradient(180deg,rgba(3,5,14,.8),rgba(8,10,26,.64));
+  --ak-well-sh:inset 0 2px 6px rgba(0,0,0,.7),inset 0 0 0 1px rgba(140,150,240,.12),0 1px 0 rgba(255,255,255,.05);
+  --ak-key:linear-gradient(180deg,#9b6bff,#7c3aed 55%,#6a2fd6);
+  --ak-key-sh:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.28),0 3px 0 #3d1a8a,0 12px 24px -12px rgba(139,92,246,.95);
+  --ak-cap:linear-gradient(180deg,#1e1f4a,#121433);
+  --ak-cap-sh:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 rgba(0,0,0,.35),0 2px 0 #070818,0 8px 14px -10px rgba(0,0,0,.9);
+  --ak-amber:245,197,66;
+  gap:22px;
+}
+
+/* ---------- hero ---------- */
+#page-ask .ask-hero{
+  border:1px solid transparent !important;border-radius:20px !important;min-height:250px;
+  background:#050a22 padding-box,
+             linear-gradient(120deg,rgba(168,130,255,.6),rgba(59,130,246,.18) 45%,rgba(34,211,238,.45)) border-box !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 26px 50px -30px rgba(0,0,0,.95),0 0 60px -30px rgba(139,92,246,.6);
+}
+#page-ask .ask-hero::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(196,170,255,.9) 30%,rgba(34,211,238,.9) 70%,transparent);
+  opacity:.55;
+}
+#page-ask .ask-hero .copy{padding:34px 38px}
+#page-ask .ask-hero .copy::before{
+  content:"Q&A PROTOCOL \00B7 ON-CHAIN";display:inline-block;margin-bottom:16px;padding:6px 12px;border-radius:99px;
+  font:600 10.5px/1 'Space Grotesk',sans-serif;letter-spacing:.24em;color:#d9c8ff;
+  background:rgba(139,92,246,.14);box-shadow:inset 0 0 0 1px rgba(168,130,255,.4);backdrop-filter:blur(4px);
+}
+#page-ask .ask-hero h2{
+  font:700 clamp(40px,4vw,58px)/1 'Chakra Petch',sans-serif !important;letter-spacing:.02em !important;
+  color:#f6f7ff;-webkit-font-smoothing:antialiased;
+  text-shadow:0 2px 0 #7880b4,0 4px 0 #2c3160,0 8px 12px rgba(0,0,0,.5);
+}
+#page-ask .ask-hero h2 em{color:#c9a8ff !important;text-shadow:0 2px 0 #7c4fd6,0 4px 0 #3a1d7a,0 8px 12px rgba(0,0,0,.5),0 0 28px rgba(168,85,247,.45)}
+#page-ask .ask-hero .lead{font-size:18px;color:#eef0ff;margin-top:16px}
+#page-ask .ask-hero .sub{font-size:13px;color:#7de3f4;letter-spacing:.02em}
+
+/* ---------- perks: lit tiles, icon in a socket ---------- */
+#page-ask .perks{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#page-ask .perk{
+  grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;gap:6px;padding:18px 14px 16px;
+  background:var(--ak-panel);border:1px solid transparent;border-radius:16px;box-shadow:var(--ak-panel-sh);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+#page-ask .perk:hover{transform:translateY(-2px);box-shadow:var(--ak-panel-sh),0 0 30px -14px rgba(139,92,246,.8)}
+#page-ask .perk img{
+  grid-row:auto;margin-bottom:6px;width:62px;height:62px;padding:9px;box-sizing:border-box;border-radius:16px;
+  background:radial-gradient(circle at 50% 40%,rgba(139,92,246,.22),transparent 70%),var(--ak-well);
+  box-shadow:var(--ak-well-sh);filter:drop-shadow(0 0 8px rgba(120,140,255,.25));
+}
+#page-ask .perk b{font:600 14px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;color:#f2f3ff}
+#page-ask .perk span{font-size:11.5px;line-height:1.45;color:#a9b3dc !important;max-width:22ch}
+
+/* ---------- privacy note: amber well ---------- */
+#page-ask .note:not(.qtype .note){
+  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh);border:0 !important;border-radius:14px !important;
+  border-left:3px solid rgba(var(--ak-amber),.75) !important;padding:14px 18px !important;color:#bcc5e8 !important;
+}
+
+/* ---------- step headings: raised key + extruded label + rule ---------- */
+#page-ask .step-h{
+  margin:10px 0 -4px;gap:14px;
+  font:700 19px/1 'Chakra Petch',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#f3f4ff;
+  text-shadow:0 2px 0 #4a4f86,0 4px 8px rgba(0,0,0,.55);
+}
+#page-ask .step-h::after{
+  content:"";flex:1;height:1px;margin-left:6px;
+  background:linear-gradient(90deg,rgba(168,130,255,.5),rgba(168,130,255,0));
+}
+#page-ask .step-h .n{
+  width:34px;height:34px;border-radius:10px;font:700 15px/1 'Chakra Petch',sans-serif;text-shadow:none;
+  background:var(--ak-key);box-shadow:var(--ak-key-sh);
+}
+
+/* ---------- tiers: wells, the chosen one is a lit raised panel ---------- */
+#page-ask .qtype{
+  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh) !important;border:1px solid transparent !important;
+  border-radius:16px !important;padding:18px 20px !important;gap:8px !important;overflow:hidden;
+  transition:transform .2s ease,box-shadow .2s ease,background .2s ease;
+}
+#page-ask .qtype:hover{transform:translateY(-1px)}
+#page-ask .qtype .k{font:600 10.5px/1 'Space Grotesk',sans-serif;letter-spacing:.22em}
+#page-ask .qtype .dot{
+  width:14px;height:14px;border:0;background:#1a1c3c;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px rgba(140,150,240,.25);
+}
+#page-ask .qtype .amt{font:700 28px/1.05 'Chakra Petch',sans-serif;letter-spacing:.01em;color:#e7e9ff;font-variant-numeric:tabular-nums}
+#page-ask .qtype .plus{font-size:12px;color:#a3e635;font-weight:600}
+#page-ask .qtype > .note{
+  align-self:flex-start;margin-top:4px !important;padding:5px 10px !important;border-radius:99px !important;
+  font:600 10px/1.2 'Space Grotesk',sans-serif !important;letter-spacing:.14em;text-transform:uppercase;
+  color:#ffd98a !important;background:rgba(var(--ak-amber),.1) !important;border:0 !important;
+  box-shadow:inset 0 0 0 1px rgba(var(--ak-amber),.38) !important;
+}
+#page-ask .qtype:has(input:checked){
+  background:linear-gradient(180deg,#1d1650,#0d0b26) padding-box,
+             linear-gradient(180deg,rgba(196,160,255,.85),rgba(139,92,246,.2) 55%,rgba(var(--ak-amber),.55)) border-box !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 36px -22px rgba(0,0,0,.95),0 0 36px -14px rgba(139,92,246,.85) !important;
+  transform:translateY(-2px);
+}
+#page-ask .qtype:has(input:checked)::before{
+  content:"";position:absolute;inset:0 0 auto;height:60%;pointer-events:none;
+  background:radial-gradient(ellipse at 20% 0%,rgba(168,130,255,.22),transparent 70%);
+}
+#page-ask .qtype:has(input:checked) .dot{
+  background:#ffd76a;box-shadow:0 0 0 3px rgba(var(--ak-amber),.22),0 0 12px rgba(var(--ak-amber),.9);
+}
+#page-ask .qtype:has(input:checked) .k{color:#ffd98a !important}
+#page-ask .qtype:has(input:checked) .amt{
+  background:linear-gradient(180deg,#fff6d6 0%,#ffd76a 55%,#d9a63c 100%);-webkit-background-clip:text;background-clip:text;
+  color:transparent !important;filter:drop-shadow(0 0 14px rgba(var(--ak-amber),.3));
+}
+
+/* benefit: lit panel, the final price is the hero figure */
+#page-ask .benefit{
+  background:var(--ak-panel) !important;border:1px solid transparent !important;border-radius:16px !important;
+  box-shadow:var(--ak-panel-sh) !important;padding:18px 20px !important;
+}
+#page-ask .benefit img{border-radius:14px;padding:6px;box-sizing:border-box;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
+#page-ask .benefit .t{font:600 10.5px/1.2 'Space Grotesk',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#c3c9ee}
+#page-ask .benefit .final{border-top:0 !important;margin-top:14px;padding:12px 14px !important;border-radius:12px;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
+#page-ask .benefit .final b{
+  font:700 24px/1 'Chakra Petch',sans-serif;
+  background:linear-gradient(180deg,#ffd1ec,#f472b6 60%,#c0478c);-webkit-background-clip:text;background-clip:text;color:transparent;
+}
+
+/* split: one segmented well instead of two loose pills */
+#page-ask .askv-split{
+  display:grid !important;grid-template-columns:1fr 1fr;gap:3px !important;margin-top:14px !important;padding:3px;
+  border-radius:12px;background:var(--ak-well);box-shadow:var(--ak-well-sh);
+}
+#page-ask .askv-chip{
+  margin:0;border:0 !important;border-radius:9px !important;padding:9px 12px !important;text-align:center;
+  font:500 11.5px/1.2 'Space Grotesk',sans-serif !important;color:#cdd3f2 !important;
+  background:linear-gradient(90deg,rgba(var(--ak-amber),.16),rgba(var(--ak-amber),.04)) !important;
+}
+#page-ask .askv-chip.p{background:linear-gradient(90deg,rgba(139,92,246,.26),rgba(139,92,246,.06)) !important}
+#page-ask .askv-chip b{font:700 13px/1 'Chakra Petch',sans-serif;margin-right:4px}
+
+/* ---------- form card ---------- */
+#page-ask .card.qform,
+#page-ask .card.summary{
+  background:var(--ak-panel) !important;border:1px solid transparent !important;border-radius:18px !important;
+  box-shadow:var(--ak-panel-sh) !important;
+}
+#page-ask .qform .field > label{
+  display:block;margin-bottom:10px;font:600 10.5px/1.2 'Space Grotesk',sans-serif !important;
+  letter-spacing:.22em !important;text-transform:uppercase !important;color:#c3c9ee !important;
+}
+#page-ask .qform .field > label .opt{letter-spacing:.06em;text-transform:none;font-weight:500}
+
+/* category: keycaps on a well; the chosen one is pressed and lit */
+#page-ask .chips.wide{
+  justify-content:flex-start !important;padding:12px !important;border:0 !important;border-radius:14px;
+  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh);
+}
+#page-ask .chips.wide button{
+  border:0 !important;border-radius:10px !important;color:#d4d9f5 !important;font-weight:600 !important;
+  background:var(--ak-cap) !important;box-shadow:var(--ak-cap-sh) !important;
+  transition:transform .12s ease,box-shadow .12s ease,color .12s;
+}
+#page-ask .chips.wide button:hover{color:#fff !important;transform:translateY(-1px)}
+#page-ask .chips.wide button[aria-pressed="true"]{
+  color:#fff !important;background:var(--ak-key) !important;transform:translateY(1px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.25),0 1px 0 #3d1a8a,0 0 18px -4px rgba(139,92,246,.9) !important;
+}
+
+/* question + tags: recessed wells */
+#page-ask #ask-message,
+#page-ask .tag-input-wrap,
+#page-ask .extra input[type=text],
+#page-ask .polls input{
+  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh) !important;border:1px solid transparent !important;
+  border-radius:14px !important;transition:box-shadow .2s ease;
+}
+#page-ask .tag-input-wrap .tag-input{background:none !important;box-shadow:none !important;border:0 !important}
+#page-ask #ask-message:focus,
+#page-ask .tag-input-wrap:focus-within,
+#page-ask .extra input[type=text]:focus,
+#page-ask .polls input:focus{
+  outline:0;box-shadow:var(--ak-well-sh),0 0 0 1px rgba(168,130,255,.6),0 0 22px -6px rgba(139,92,246,.7) !important;
+}
+#page-ask .tag-suggestion{
+  border:0 !important;border-radius:8px !important;background:rgba(34,211,238,.08) !important;
+  box-shadow:inset 0 0 0 1px rgba(34,211,238,.28);color:#8fe7f5 !important;transition:background .15s;
+}
+#page-ask .tag-suggestion:hover{background:rgba(34,211,238,.18) !important}
+#page-ask .tag-suggestions .lbl{letter-spacing:.18em;text-transform:uppercase;font-size:10px}
+
+#page-ask .extra{border-top:1px solid rgba(140,150,240,.12) !important}
+#page-ask .extra summary{font-weight:600}
+#page-ask .extra summary::before{
+  border:0 !important;border-radius:8px !important;color:#e6e0ff !important;
+  background:var(--ak-cap);box-shadow:var(--ak-cap-sh);
+}
+#page-ask .extra[open] summary::before{background:var(--ak-key);box-shadow:var(--ak-key-sh)}
+
+/* ---------- summary + the main key ---------- */
+#page-ask .summary img{border-radius:16px;padding:8px;box-sizing:border-box;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
+#page-ask .summary .t{font:600 10.5px/1.2 'Space Grotesk',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#c3c9ee}
+#page-ask .summary .price b{
+  font:700 28px/1 'Chakra Petch',sans-serif;
+  background:linear-gradient(180deg,#fff6d6 0%,#ffd76a 55%,#d9a63c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(var(--ak-amber),.28));
+}
+#page-ask .ask-go{
+  position:relative !important;overflow:hidden !important;isolation:isolate;min-height:52px;padding:0 26px !important;border-radius:14px !important;
+  font:700 13.5px/1 'Chakra Petch',sans-serif !important;letter-spacing:.1em !important;text-transform:uppercase;
+  background:var(--ak-key) !important;box-shadow:var(--ak-key-sh) !important;transition:transform .12s ease,box-shadow .12s ease;
+}
+#page-ask .ask-go::after{
+  content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);
+  animation:akSheen 3.6s ease-in-out infinite;
+}
+@keyframes akSheen{0%,55%{left:-60%}100%{left:130%}}
+#page-ask .ask-go:hover:not([disabled]){transform:translateY(-1px)}
+#page-ask .ask-go:active:not([disabled]){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 0 #3d1a8a !important}
+#page-ask .ask-go[disabled]::after{display:none}
+#page-ask .ask-foot{font-size:11px;color:#98a3cc}
+
+@media (prefers-reduced-motion:reduce){#page-ask .ask-go::after{animation:none;display:none}}
+
+/* ---------- widths ---------- */
+
+@media (max-width:820px){
+  #page-ask .ask-hero .copy{padding:20px}
+  #page-ask .ask-hero .copy::before{margin-bottom:12px;font-size:9.5px}
+  #page-ask .ask-hero h2{font-size:30px !important}
+  #page-ask .perks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #page-ask .perk{padding:14px 10px 12px}
+  #page-ask .perk img{width:50px;height:50px;padding:7px;border-radius:13px}
+  #page-ask .perk b{font-size:13px}
+  #page-ask .step-h{font-size:16px}
+  #page-ask .step-h .n{width:30px;height:30px}
+  #page-ask .qtype .amt{font-size:24px}
+  #page-ask .chips.wide{padding:10px !important}
+}
+@media (max-width:520px){
+  #page-ask .askv-split{grid-template-columns:1fr}
+}
