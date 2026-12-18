@@ -73,6 +73,10 @@ const ATTESTABLE_ACTIONS = new Set([
   // Создатель рассчитанного рынка: 40 REP, кладёт Worker по вызову керпера
   // рынков. attestor_may_record: true, лимит 1 в день на рынок.
   'market_created',
+  // 5-минутные раунды: суточный грант за объём и серию, кладёт /rep/rounds по
+  // вызову scripts/rounds-rep.js. variable_amount, лимит 1 в день на ref_id
+  // (rnd:<день>:<хвост контракта>), так что повтор очереди не начислит дважды.
+  'rounds',
 ]);
 
 // How to read a rejection. Strings are taken verbatim from src/error.rs; keep

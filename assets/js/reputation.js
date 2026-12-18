@@ -502,6 +502,16 @@ function renderStatsHTML(isConnected) {
           <div style="font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:800;color:#a78bfa;"
             id="stats-rep-markets">…</div>
         </div>
+        <!-- 5-minute rounds card -->
+        <div style="background:var(--surface2);border:1px solid rgba(0,212,255,0.25);border-radius:10px;padding:16px;
+          display:flex;align-items:center;justify-content:space-between;">
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px;"><img class="act-ic" src="assets/img/icons/m-volume.webp" alt="" width="128" height="128" loading="lazy"> 5-minute rounds played</div>
+            <div style="font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:800;color:var(--text);" id="stats-count-rounds">…</div>
+          </div>
+          <div style="font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:800;color:#00d4ff;"
+            id="stats-rep-rounds">…</div>
+        </div>
         <!-- Oracle Draw card -->
         <div style="background:var(--surface2);border:1px solid rgba(255,136,68,0.25);border-radius:10px;padding:16px;
           display:flex;align-items:center;justify-content:space-between;">
@@ -580,13 +590,15 @@ async function loadStatsData() {
       ? window.WORKER_URL
       : 'https://terra-oracle-questions.vladislav-baydan.workers.dev';
 
-    const [qStats, chatStats, drawRepData, streakData, chain, marketRepData] = await Promise.all([
+    const [qStats, chatStats, drawRepData, streakData, chain, marketRepData, roundsRepData] = await Promise.all([
       typeof fetchQuestionStats === 'function' ? fetchQuestionStats(wallet) : Promise.resolve({ myQuestions: [], myAnswers: [], totalUpvotes: 0 }),
       typeof fetchChatStats     === 'function' ? fetchChatStats(wallet)     : Promise.resolve({ msgCount: 0 }),
       fetch(`${WORKER_URL_LOCAL}/rep/draw?wallet=${wallet}`).then(r => r.ok ? r.json() : { total: 0, history: [] }).catch(() => ({ total: 0, history: [] })),
       fetch(`${WORKER_URL_LOCAL}/streak?wallet=${wallet}`).then(r => r.ok ? r.json() : { multiplier: 1.0 }).catch(() => ({ multiplier: 1.0 })),
       typeof fetchOnChainScore === 'function' ? fetchOnChainScore(wallet).catch(() => null) : Promise.resolve(null),
       fetch(`${WORKER_URL_LOCAL}/rep/market?wallet=${wallet}`).then(r => r.ok ? r.json() : { total: 0, history: [] }).catch(() => ({ total: 0, history: [] })),
+      // 5-минутные раунды: суточные гранты scripts/rounds-rep.js
+      fetch(`${WORKER_URL_LOCAL}/rep/rounds?wallet=${wallet}`).then(r => r.ok ? r.json() : { total: 0, history: [] }).catch(() => ({ total: 0, history: [] })),
     ]);
 
     const { myQuestions = [], myAnswers = [], totalUpvotes = 0, answerUpvotes } = qStats;
@@ -613,11 +625,13 @@ async function loadStatsData() {
     const repDraw      = drawRepTotal;
     const repMarkets   = marketRepData?.total || 0;
     const marketCount  = (marketRepData?.history || []).length;
+    const repRounds    = roundsRepData?.total || 0;
+    const roundsCount  = (roundsRepData?.history || []).reduce((n, h) => n + (h.rounds || 0), 0);
 
     // The total comes from the contract. Recomputing it here is what made this
     // page disagree with the profile; the breakdown may briefly add up to more
     // while grants sit in the queue, and that is the honest state of things.
-    const estimate     = Math.round(repQuestions + repAnswers + repUpvotes + repChat + repDraw + repMarkets);
+    const estimate     = Math.round(repQuestions + repAnswers + repUpvotes + repChat + repDraw + repMarkets + repRounds);
     const baseRep      = chain ? chain.rank : estimate;
     const streakMult   = streakData?.multiplier || 1.0;
     // The contract's figure as it stands. The streak multiplier belongs to
@@ -634,6 +648,8 @@ async function loadStatsData() {
     set('stats-count-draw',      totalDrawMints);
     set('stats-count-markets',   marketCount);
     set('stats-rep-markets',     '+' + repMarkets.toLocaleString() + ' REP');
+    set('stats-count-rounds',    roundsCount);
+    set('stats-rep-rounds',      '+' + repRounds.toLocaleString() + ' REP');
     set('stats-rep-questions',   '+' + repQuestions.toLocaleString() + ' REP');
     set('stats-rep-answers',     '+' + repAnswers.toLocaleString()   + ' REP');
     set('stats-rep-upvotes',     '+' + repUpvotes.toLocaleString()   + ' REP');
@@ -952,6 +968,10 @@ function renderHowItWorksHTML() {
     // MARKET_REP_MIN_LOSING керпера (300,000 LUNC по умолчанию).
     ['Market that played out', '+40 REP per market', 'assets/img/icons/markets.webp', '139,92,246',
      'Create a market that settles with predictions on both sides and at least 300,000 LUNC on the losing side.'],
+    // Раунды: суточный грант scripts/rounds-rep.js. Числа совпадают с
+    // константами скрипта (VOLUME_STEP, VOLUME_MAX, STREAK_*, DAY_MAX).
+    ['5-minute rounds',   '+1 REP per 50K LUNC',  'assets/img/icons/m-volume.webp',    '0,212,255',
+     '+1 REP for every 50,000 LUNC in rounds that played out, up to 20 a day. Five correct calls in a row, each 10,000 LUNC or more on one side, add +10 once a day. Refunded rounds do not count. Credited the next day.'],
     ['Circuit round',     '+2 to 6.5 REP',        'assets/img/icons/t-circuit.webp',   '56,217,208', ''],
     ['Upvote received',   '+20 REP per upvote',   'assets/img/icons/p-upvotes.webp',   '245,197,66',
      'Only upvotes on answers are scored. Upvotes on questions are shown but earn nothing.'],

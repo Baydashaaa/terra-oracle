@@ -1,0 +1,40 @@
+name: Rounds REP
+
+on:
+  schedule:
+    - cron: '40 0 * * *'   # раз в сутки за прошедший день UTC; 00:40 - после
+                           # последнего раунда дня и окна записи цены
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'День UTC (YYYY-MM-DD), по умолчанию вчера'
+        required: false
+      dry_run:
+        description: '1 - только показать, ничего не начислять'
+        required: false
+        default: '0'
+
+concurrency:
+  group: rounds-rep
+  cancel-in-progress: false
+
+jobs:
+  rep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      # Скрипту зависимости не нужны: только fetch и crypto из Node.
+      - name: Grant REP for yesterday's rounds
+        env:
+          WORKER_URL: https://terra-oracle-questions.vladislav-baydan.workers.dev
+          ACTIONS_SECRET: ${{ secrets.ACTIONS_SECRET }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || '0' }}
+          # Через env, а не подстановкой в команду: ввод из формы не попадает в shell.
+          DAY: ${{ github.event.inputs.day }}
+        run: node scripts/rounds-rep.js "$DAY"
