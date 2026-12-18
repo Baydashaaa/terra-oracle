@@ -155,10 +155,14 @@
 #page-about .lp-row,#page-about .lp-row:hover{transform:none !important}
 #page-about .ab-rv .lp-row{transition:opacity .55s ease calc(var(--i,0) * 70ms + 120ms),translate .65s cubic-bezier(.2,.7,.2,1) calc(var(--i,0) * 70ms + 120ms),background .3s ease,box-shadow .3s ease !important}
 /* every step keeps its full height, only the light moves: no jump on switch */
-#page-about .lp-d,#page-about .lp-chips{max-height:none !important;opacity:.55 !important;margin-top:5px !important;transition:opacity .3s ease !important}
+/* dimmed by colour, not opacity: translucent text looks washed out */
+#page-about .lp-d,#page-about .lp-chips{max-height:none !important;opacity:1 !important;margin-top:5px !important}
 #page-about .lp-chips{margin-top:9px !important}
-#page-about .lp-row.on .lp-d,#page-about .lp-row.on .lp-chips{opacity:1 !important}
-#page-about .lp-row:not(.on):hover .lp-d{opacity:.8 !important}
+#page-about .lp-d{color:#8f98c4 !important;transition:color .3s ease}
+#page-about .lp-row.on .lp-d{color:#c3c9ea !important}
+#page-about .lp-row:not(.on):hover .lp-d{color:#aab3dc !important}
+#page-about .lp-row:not(.on) .lp-chips i{background:rgba(var(--c),.08) !important;color:rgba(var(--c),.85) !important}
+#page-about .lp-body b,#page-about .lp-d,#page-about .lp-num{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
 #page-about .lp-row.on{
   background:linear-gradient(100deg,rgba(var(--c),.2),rgba(var(--c),.03) 65%) padding-box,
              linear-gradient(#0e0f2c,#0e0f2c) padding-box,

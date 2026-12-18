@@ -32,7 +32,13 @@
     if (reduced) { secs.forEach(function (s) { s.classList.add('in'); }); return; }
     var ob = io(function (es) {
       es.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('in'); ob.unobserve(e.target); }
+        if (e.isIntersecting) {
+          var s = e.target;
+          s.classList.add('in'); ob.unobserve(s);
+          // once risen, drop the reveal classes: a leftover translate keeps
+          // the text on its own GPU layer and it renders soft
+          setTimeout(function () { s.classList.remove('ab-rv', 'in'); }, 1800);
+        }
       });
     }, { threshold: 0.12 });
     if (!ob) { secs.forEach(function (s) { s.classList.add('in'); }); return; }
