@@ -103,6 +103,7 @@ function renderLeaderboardHTML() {
           color:var(--accent);letter-spacing:0.04em;">-</span>
       </div>
     </div>
+    <div id="lb-hero"></div>
     <div id="leaderboard-list">
       <div style="text-align:center;padding:40px;color:var(--muted);font-size:12px;">Loading...</div>
     </div>
@@ -167,290 +168,208 @@ function updateWeeklyTimerVisibility() {
   }
 }
 
+// ── Лидерборд ────────────────────────────────────────────────────────────────
+// Данные - одним запросом к Worker'у /rep/board: места, REP и разбивка по
+// модулям. Недельный подсчёт там тот же, что решает выплату REP Rewards, так
+// что таблица показывает ровно то, за что платят. Раньше страница сама
+// собирала REP из пяти эндпоинтов на каждый кошелёк и не знала о рынках,
+// раундах и Circuit.
+const LB_SOURCES = [
+  ['qa', 'Q&A', '168,85,247'],
+  ['markets', 'Markets', '244,114,182'],
+  ['rounds', '5-min rounds', '34,211,238'],
+  ['circuit', 'Circuit', '52,211,153'],
+  ['draw', 'Oracle Draw', '245,197,66'],
+  ['chat', 'Chat', '76,125,255'],
+];
+// Как в scripts/rep-rewards.js: со всего баланса кошелька наград снимается
+// запас на газ, остальное делится между топ-20% по недельному REP x ранг.
+const LB_GAS_RESERVE = (n) => Math.max(2_000_000, n * 500_000);
+
 async function loadLeaderboard() {
   const el = document.getElementById('leaderboard-list');
   if (!el) return;
-  // Load token: if the user switches period mid-load, an older (slower) request
-  // must NOT overwrite the newer one. We stamp each load and check it before render.
   const myToken = (window._lbLoadToken || 0) + 1;
   window._lbLoadToken = myToken;
   const myPeriod = _lbPeriod;
-  el.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:12px;">Loading contributors...</div>';
-
+  el.innerHTML = '<div class="lbx-loading">Loading contributors...</div>';
+  const hero = document.getElementById('lb-hero');
+  if (hero) hero.innerHTML = '';
+  const W = typeof window.WORKER_URL !== 'undefined' ? window.WORKER_URL : 'https://terra-oracle-questions.vladislav-baydan.workers.dev';
   try {
-    // Fetch all questions from worker
-    const WORKER_URL = typeof window.WORKER_URL !== 'undefined'
-      ? window.WORKER_URL
-      : 'https://terra-oracle-questions.vladislav-baydan.workers.dev';
-
-    const res = await fetch(`${WORKER_URL}/questions`);
-    if (!res.ok) throw new Error('Worker error');
-    const data = await res.json();
-    const allQuestions = data.questions || [];
-
-    // Build per-wallet stats
-    const wallets = {};
-    const cutoff = _lbPeriod === 'weekly'
-      ? Math.floor(Date.now() / 1000) - 7 * 86400
-      : 0;
-    const cutoffDate = new Date(cutoff * 1000).toISOString().slice(0, 10);
-
-    for (const q of allQuestions) {
-      if (!q.wallet) continue;
-      const qInPeriod = _lbPeriod !== 'weekly' || (q.createdAt || 0) >= cutoff;
-
-      // Always register the question author (same as All Time), so they can
-      // still show up via their draw/chat REP. Their question only counts
-      // toward the score if it falls within the period.
-      if (!wallets[q.wallet]) wallets[q.wallet] = { wallet: q.wallet, alias: q.alias || ('Anonymous#' + q.wallet.slice(-4).toUpperCase()), questions: 0, answers: 0, upvotesGiven: 0, upvotesReceived: 0 };
-      if (qInPeriod) {
-        wallets[q.wallet].questions++;
-        // Shown as upvotes received, but not scored - see calcReputation.
-        wallets[q.wallet].upvotesReceived += q.votes || 0;
-      }
-
-      for (const a of q.answers || []) {
-        if (!a.wallet) continue;
-        const aInPeriod = _lbPeriod !== 'weekly' || (a.createdAt || 0) >= cutoff;
-        // Register the answer author always; count only if within period.
-        if (!wallets[a.wallet]) wallets[a.wallet] = { wallet: a.wallet, alias: a.alias || ('Anonymous#' + a.wallet.slice(-4).toUpperCase()), questions: 0, answers: 0, upvotesGiven: 0, upvotesReceived: 0 };
-        if (aInPeriod) {
-          wallets[a.wallet].answers++;
-          wallets[a.wallet].upvotesReceived += a.votes || 0;
-        }
-        // Принятый ответ: автор вопроса выбрал его, id лежит в chosenAnswerId.
-        if (aInPeriod && q.chosenAnswerId && a.id && q.chosenAnswerId === a.id) {
-          wallets[a.wallet].accepted = (wallets[a.wallet].accepted || 0) + 1;
-        }
-      }
-    }
-
-    // Always include connected wallet
-    const connWallet = typeof globalWalletAddress !== 'undefined' ? globalWalletAddress : null;
-    if (connWallet && !wallets[connWallet]) {
-      wallets[connWallet] = { wallet: connWallet, alias: 'Anonymous#' + connWallet.slice(-4).toUpperCase(), questions: 0, answers: 0, upvotesGiven: 0, upvotesReceived: 0 };
-    }
-
-    // Include Oracle Draw participants (people who minted NFTs) so they appear
-    // on the board even without connecting a wallet. For weekly, only mints
-    // within the last 7 days count; for all-time, everyone who ever minted.
-    try {
-      const DRAW_WORKER = 'https://oracle-draw.vladislav-baydan.workers.dev';
-      const drawRes = await fetch(`${DRAW_WORKER}/used-nfts`);
-      if (drawRes.ok) {
-        const drawData = await drawRes.json();
-        const used = drawData.used || [];
-        for (const n of used) {
-          if (!n.wallet) continue;
-          if (_lbPeriod === 'weekly') {
-            const mintTs = n.usedAt ? new Date(n.usedAt).getTime() / 1000 : 0;
-            if (mintTs < cutoff) continue; // older than this week - skip
-          }
-          if (!wallets[n.wallet]) {
-            wallets[n.wallet] = { wallet: n.wallet, alias: 'Anonymous#' + n.wallet.slice(-4).toUpperCase(), questions: 0, answers: 0, upvotesGiven: 0, upvotesReceived: 0 };
-          }
-        }
-      }
-    } catch(e) {}
-
-    // Fetch draw REP, chat REP and streak for all wallets in parallel
-    const walletList = Object.values(wallets);
-    const drawRepMap = {}, chatRepMap = {}, streakMap = {}, drawMintsMap = {};
-    try {
-      const fetches = walletList.slice(0, 50).flatMap(w => [
-        fetch(`${WORKER_URL}/rep/draw?wallet=${w.wallet}`)
-          .then(r => r.ok ? r.json() : { total: 0, history: [] })
-          .then(d => {
-            if (_lbPeriod === 'weekly') {
-              drawRepMap[w.wallet] = (d.history || [])
-                .filter(h => (h.date || '') >= cutoffDate)
-                .reduce((s, h) => s + (h.points || 0), 0);
-            } else {
-              drawRepMap[w.wallet] = d.total || 0;
-            }
-            // Количество минтов - отдельно от REP: в таблице столбец про штуки.
-            drawMintsMap[w.wallet] = (_lbPeriod === 'weekly')
-              ? (d.history || []).filter(h => (h.date || '') >= cutoffDate).length
-              : (d.history || []).length;
-          })
-          .catch(() => { drawRepMap[w.wallet] = 0; }),
-        fetch(`${WORKER_URL}/chat/count?wallet=${w.wallet}`)
-          .then(r => r.ok ? r.json() : { msgCount: 0, history: [] })
-          .then(d => {
-            if (_lbPeriod === 'weekly') {
-              const weekMsgs = (d.history || []).filter(h => (h.date || '') >= cutoffDate).length;
-              chatRepMap[w.wallet] = weekMsgs * 5;
-            } else {
-              chatRepMap[w.wallet] = (d.msgCount || 0) * 5;
-            }
-          })
-          .catch(() => { chatRepMap[w.wallet] = 0; }),
-        fetch(`${WORKER_URL}/streak?wallet=${w.wallet}`)
-          .then(r => r.ok ? r.json() : { multiplier: 1.0 })
-          .then(d => { streakMap[w.wallet] = d.multiplier || 1.0; })
-          .catch(() => { streakMap[w.wallet] = 1.0; }),
-      ]);
-      await Promise.all(fetches);
-    } catch(e) {}
-
-    // REP берётся с контракта Oracle Score тем же путём, что и на Your Stats.
-    // Свой пересчёт по счётчикам не знает ни лесенки ответов (1-3 по 40,
-    // 4-10 по 10), ни дневного лимита апвоутов, поэтому расходился с цепью.
-    let chainMap = {};
-    try {
-      const sr = await fetch(`${WORKER_URL}/rep/scores`);
-      if (sr.ok) {
-        const sd = await sr.json();
-        chainMap = sd.onchain || {};
-      }
-    } catch(e) {}
-
-    const ranked = Object.values(wallets).map(w => {
-      const drawRep  = drawRepMap[w.wallet] || 0;
-      const chatRep  = chatRepMap[w.wallet] || 0;
-      const multiplier = streakMap[w.wallet] || 1.0;
-      // Пожизненный счёт с цепи. Он же задаёт ранг в обоих режимах: ранг - это
-      // накопленная репутация, а не результат недели.
-      const chainScore = chainMap[w.wallet];
-      // Периодная сумма по счётчикам. Множителя стрика тут нет: он относится к
-      // доле в недельных наградах, а не к самому REP и не к рангу.
-      const periodScore = Math.round(
-        w.questions * 40 + w.answers * 40 + (w.upvotesReceived || 0) * 20 + chatRep + drawRep
-      );
-      const score = (_lbPeriod === 'weekly')
-        ? periodScore
-        : (chainScore !== undefined ? chainScore : periodScore);
-      const forRank = (chainScore !== undefined) ? chainScore : score;
-      const rank  = typeof getRank === 'function' ? getRank(forRank) : { name: 'INITIATE', icon: '◈', color: '#6b82a8', glow: 'rgba(107,130,168,0.3)' };
-      return { ...w, score, drawRep, chatRep, multiplier, rank,
-               drawMints: drawMintsMap[w.wallet] || 0, accepted: w.accepted || 0 };
-    }).filter(w => w.score > 0).sort((a, b) => b.score - a.score).slice(0, 50);
-
-    // If a newer load started (user switched period), discard this stale result
+    const [board, scores] = await Promise.all([
+      fetch(`${W}/rep/board?period=${myPeriod}`).then((r) => { if (!r.ok) throw new Error('board ' + r.status); return r.json(); }),
+      // Ранг - по накопленной репутации с контракта, в обоих режимах.
+      fetch(`${W}/rep/scores`).then((r) => r.ok ? r.json() : {}).catch(() => ({})),
+    ]);
     if (window._lbLoadToken !== myToken || _lbPeriod !== myPeriod) return;
+    const onchain = scores.onchain || {};
+    const rankOf = (w, fallback) => {
+      const base = onchain[w] !== undefined ? onchain[w] : fallback;
+      return typeof getRank === 'function' ? getRank(base) : { name: 'INITIATE', color: '#6b82a8', multiplier: 1 };
+    };
+    const ranked = (board.entries || []).map((e) => ({ ...e, rank: rankOf(e.wallet, e.rep) }));
 
-    const myWallet = typeof globalWalletAddress !== 'undefined' ? globalWalletAddress : null;
-    window._lbRanked   = ranked;
-    window._lbMyWallet = myWallet;
+    // Оценка выплаты: та же формула, что в rep-rewards.js, без множителя
+    // стрика (он известен только в момент выплаты) - поэтому "approx".
+    if (myPeriod === 'weekly' && board.poolUluna) {
+      const top = ranked.slice(0, board.topCount || 0);
+      const pool = Math.max(0, Number(board.poolUluna) - LB_GAS_RESERVE(top.length));
+      const weight = (e) => e.rep * (e.rank.multiplier || 1);
+      const total = top.reduce((n, e) => n + weight(e), 0);
+      top.forEach((e) => { e.estLunc = total > 0 ? (weight(e) / total) * pool / 1e6 : 0; });
+      board.poolLunc = pool / 1e6;
+    }
+    window._lbBoard = board;
+    window._lbRanked = ranked;
+    window._lbMyWallet = typeof globalWalletAddress !== 'undefined' ? globalWalletAddress : null;
+    renderLeaderboardHero();
     renderLeaderboardPage(0);
-
-  } catch(e) {
-    const el2 = document.getElementById('leaderboard-list');
-    if (el2) el2.innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted);font-size:12px;">Could not load leaderboard</div>';
+  } catch (e) {
+    console.warn('[leaderboard]', e);
+    if (window._lbLoadToken === myToken) el.innerHTML = '<div class="lbx-loading">Could not load the leaderboard. It refreshes on its own every few minutes.</div>';
   }
+}
+
+const lbShort = (w) => w ? w.slice(0, 8) + '\u2026' + w.slice(-4) : 'Anonymous';
+const lbNum = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 1 });
+const lbLunc = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'K' : Math.round(n).toLocaleString('en-US');
+
+function lbBar(e) {
+  const total = LB_SOURCES.reduce((n, [k]) => n + ((e.src || {})[k] || 0), 0);
+  if (!total) return '<div class="lbx-bar empty"></div>';
+  const segs = LB_SOURCES.filter(([k]) => (e.src || {})[k] > 0).map(([k, label, c]) =>
+    `<i style="flex:${e.src[k]};--c:${c}" title="${label}: ${lbNum(e.src[k])} REP"></i>`).join('');
+  return `<div class="lbx-bar" role="img" aria-label="${LB_SOURCES.filter(([k]) => (e.src || {})[k] > 0).map(([k, l]) => l + ' ' + lbNum(e.src[k])).join(', ')}">${segs}</div>`;
+}
+
+function renderLeaderboardHero() {
+  const hero = document.getElementById('lb-hero');
+  const b = window._lbBoard;
+  if (!hero || !b) return;
+  const legend = '<div class="lbx-legend">' + LB_SOURCES.map(([, l, c]) => `<span style="--c:${c}"><i></i>${l}</span>`).join('') + '</div>';
+  if (b.period !== 'weekly') { hero.innerHTML = legend; return; }
+  const n = b.totalParticipants || 0, min = b.minParticipants || 10;
+  const pct = Math.min(100, Math.round((n / min) * 100));
+  hero.innerHTML = `
+    <div class="lbx-hero">
+      <div class="lbx-stat gold">
+        <small>Reward pool this week</small>
+        <b>${b.poolLunc != null ? lbLunc(b.poolLunc) : '-'}<em>LUNC</em></b>
+        <span>Paid on Tuesday 20:00 UTC to the top 20% by weekly REP</span>
+      </div>
+      <div class="lbx-stat">
+        <small>Contributors this week</small>
+        <b>${n}<em>/ ${min} needed</em></b>
+        <div class="lbx-prog"><i style="width:${pct}%"></i></div>
+        <span>${b.eligible ? 'Pool is unlocked for this week' : `${min - n} more to unlock the pool. Below ${min} it carries over to next week`}</span>
+      </div>
+      <div class="lbx-stat">
+        <small>Paid places</small>
+        <b>${b.eligible ? (b.topCount || 0) : 0}<em>${b.eligible ? 'wallets' : 'yet'}</em></b>
+        <span>Your share = weekly REP x rank multiplier, against the others in the top 20%</span>
+      </div>
+    </div>${legend}`;
 }
 
 function renderLeaderboardPage(page) {
   const el = document.getElementById('leaderboard-list');
   if (!el) return;
-  const ranked    = window._lbRanked   || [];
-  const myWallet  = window._lbMyWallet || null;
-  const PAGE_SIZE = 20;
-  const totalPages = Math.max(1, Math.ceil(ranked.length / PAGE_SIZE));
+  const b = window._lbBoard || {};
+  const ranked = window._lbRanked || [];
+  const me = window._lbMyWallet || null;
+  const weekly = b.period === 'weekly';
+  const paidN = weekly && b.eligible ? (b.topCount || 0) : 0;
+  const PAGE = 20;
+  const totalPages = Math.max(1, Math.ceil(Math.max(0, ranked.length - 3) / PAGE));
   page = Math.max(0, Math.min(page, totalPages - 1));
   window._lbPage = page;
 
-  const slice = ranked.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
-
-  // Render a fixed number of slots so the board looks full even with few
-  // contributors. Empty slots show an inviting "open spot" - NOT a loading skeleton.
-  const VISUAL_MIN_SLOTS = 10;
-  const slotCount = page === 0 ? Math.max(VISUAL_MIN_SLOTS, slice.length) : slice.length;
-  const slots = Array.from({ length: slotCount }, (_, i) => {
-    const globalIdx = page * PAGE_SIZE + i;
-    const w = slice[i] || null;
-    const medalColor = globalIdx < 3 ? '#fff' : 'var(--muted)';
-
-    // Top-3 medal styling (gold / silver / bronze)
-    const MEDAL_STYLES = [
-      { c: '#ffc828', rgba: '255,200,40' },   // gold
-      { c: '#c8d2e1', rgba: '200,210,225' },  // silver
-      { c: '#cd7f32', rgba: '205,127,50' },   // bronze
-    ];
-    const ms = globalIdx < 3 ? MEDAL_STYLES[globalIdx] : null;
-    // Медаль рисуется вектором с номером места внутри - цвет берётся из
-    // MEDAL_STYLES, поэтому определение переехало сюда, ниже него.
-    // Места с 4-го остаются текстовыми (#4, #5 …), как и были.
-    const medal = ms
-      ? `<img class="lb-medal" src="assets/img/icons/lb-${globalIdx + 1}.webp" alt="#${globalIdx + 1}"
-             width="128" height="128" loading="lazy">`
-      : `#${globalIdx + 1}`;
-
-    if (!w) {
-      // Пустое место - приглашение, а не заглушка загрузки.
-      return `
-        <div class="lb-row empty">
-          <span class="pos">${medal}</span>
-          <span class="wal">Open spot - be a contributor</span>
-          <span class="rnk"></span>
-          <span class="num">-</span><span class="num">-</span><span class="num">-</span>
-          <span class="num">-</span><span class="num">-</span><span class="num rep">-</span>
-        </div>`;
-    }
-
-    const isMe = myWallet && w.wallet === myWallet;
-    // Background/border: medal style for top-3, "me" highlight, or default
-    const rowBg = ms
-      ? `linear-gradient(100deg,rgba(${ms.rgba},0.1),rgba(14,24,48,0.4))`
-      : (isMe ? 'rgba(84,147,247,0.07)' : 'var(--surface)');
-    const rowBorder = ms
-      ? `rgba(${ms.rgba},0.4)`
-      : (isMe ? 'rgba(84,147,247,0.3)' : 'var(--border)');
-    const accentBar = ms
-      ? `<div style="position:absolute;left:0;top:0;bottom:0;width:3px;background:${ms.c};"></div>` : '';
-    const medalSize = ms ? '25px' : '18px';
-    const medalGlow = ms ? `filter:drop-shadow(0 0 6px rgba(${ms.rgba},0.5));` : '';
-    const repColor = ms ? ms.c : w.rank.color;
-    const repGlow  = ms ? `0 0 12px rgba(${ms.rgba},0.5)` : w.rank.glow;
-    const repSize  = ms ? '24px' : '20px';
-    return `
-      <div class="lb-row${ms ? ' top' + (globalIdx + 1) : ''}${isMe ? ' me' : ''}" data-profile="${w.wallet || ''}" style="--m:${ms ? ms.rgba : '110,135,235'}">
-        <span class="pos">${medal}</span>
-        <span class="wal">${w.wallet ? w.wallet.slice(0,8) + '\u2026' + w.wallet.slice(-4) : 'Anonymous'}${isMe ? '<b class="you">YOU</b>' : ''}</span>
-        <span class="rnk" style="color:${w.rank.color}">
-          <img class="rank-ic sm" src="assets/img/icons/r-${w.rank.name.toLowerCase()}.webp" alt="" width="112" height="112" loading="lazy">${w.rank.name}
-        </span>
-        <span class="num">${w.questions}</span>
-        <span class="num">${w.answers}</span>
-        <span class="num">${w.upvotesReceived || 0}</span>
-        <span class="num">${w.accepted || 0}</span>
-        <span class="num">${w.drawMints || 0}</span>
-        <span class="num rep" style="color:${repColor}">${w.score.toLocaleString()}</span>
+  // Пьедестал: 2-1-3, у первого места выше подиум.
+  const MEDAL = ['255,200,40', '200,210,225', '205,127,50'];
+  const podCard = (i) => {
+    const e = ranked[i];
+    const m = MEDAL[i];
+    if (!e) return `
+      <div class="lbx-pod p${i + 1} open" style="--m:${m}">
+        <img class="lbx-medal" src="assets/img/icons/lb-${i + 1}.webp" alt="#${i + 1}" loading="lazy">
+        <div class="lbx-w">Open spot</div>
+        <div class="lbx-hint">${weekly ? 'Earn REP this week to take it' : 'Earn REP to take it'}</div>
+        <div class="lbx-step"></div>
       </div>`;
-  }).join('');
+    const isMe = me && e.wallet === me;
+    return `
+      <div class="lbx-pod p${i + 1}${isMe ? ' me' : ''}" style="--m:${m}" data-profile="${e.wallet}">
+        <img class="lbx-medal" src="assets/img/icons/lb-${i + 1}.webp" alt="#${i + 1}" loading="lazy">
+        <div class="lbx-w">${lbShort(e.wallet)}${isMe ? '<b class="you">YOU</b>' : ''}</div>
+        <div class="lbx-rk" style="color:${e.rank.color}"><img src="assets/img/icons/r-${e.rank.name.toLowerCase()}.webp" alt="" loading="lazy">${e.rank.name}</div>
+        <div class="lbx-rep">${lbNum(e.rep)}<em>REP</em></div>
+        ${lbBar(e)}
+        ${e.estLunc ? `<div class="lbx-est">\u2248 ${lbLunc(e.estLunc)} LUNC this week</div>` : ''}
+        <div class="lbx-step"></div>
+      </div>`;
+  };
+  const podium = page === 0 ? `<div class="lbx-podium">${podCard(1)}${podCard(0)}${podCard(2)}</div>` : '';
 
-  const pagination = totalPages > 1 ? `
-    <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-top:16px;">
-      <button onclick="renderLeaderboardPage(${page - 1})"
-        ${page === 0 ? 'disabled' : ''}
-        style="padding:8px 18px;border-radius:8px;border:1px solid var(--border);
-          background:${page === 0 ? 'transparent' : 'var(--surface2)'};
-          color:${page === 0 ? 'var(--muted)' : 'var(--text)'};
-          cursor:${page === 0 ? 'default' : 'pointer'};font-size:12px;font-weight:600;
-          transition:all 0.2s;">← Prev</button>
-      <span style="font-size:11px;color:var(--muted);">
-        Page ${page + 1} / ${totalPages}
-        &nbsp;·&nbsp;
-        <span style="color:var(--text);">${ranked.length} contributors</span>
-      </span>
-      <button onclick="renderLeaderboardPage(${page + 1})"
-        ${page >= totalPages - 1 ? 'disabled' : ''}
-        style="padding:8px 18px;border-radius:8px;border:1px solid var(--border);
-          background:${page >= totalPages - 1 ? 'transparent' : 'var(--surface2)'};
-          color:${page >= totalPages - 1 ? 'var(--muted)' : 'var(--text)'};
-          cursor:${page >= totalPages - 1 ? 'default' : 'pointer'};font-size:12px;font-weight:600;
-          transition:all 0.2s;">Next →</button>
+  const row = (e, i) => {
+    const isMe = me && e.wallet === me;
+    return `
+      <div class="lbx-row${isMe ? ' me' : ''}${i < paidN ? ' paid' : ''}" data-profile="${e.wallet}">
+        <span class="pos">#${i + 1}</span>
+        <span class="wal">${lbShort(e.wallet)}${isMe ? '<b class="you">YOU</b>' : ''}</span>
+        <span class="rnk" style="color:${e.rank.color}"><img src="assets/img/icons/r-${e.rank.name.toLowerCase()}.webp" alt="" loading="lazy">${e.rank.name}</span>
+        ${lbBar(e)}
+        <span class="est">${e.estLunc ? '\u2248 ' + lbLunc(e.estLunc) + ' LUNC' : ''}</span>
+        <span class="rep" style="color:${e.rank.color}">${lbNum(e.rep)}</span>
+      </div>`;
+  };
+  const from = 3 + page * PAGE, to = from + PAGE;
+  let rows = '';
+  for (let i = from; i < Math.min(to, ranked.length); i++) {
+    rows += row(ranked[i], i);
+    if (paidN && i === paidN - 1 && i + 1 < ranked.length) rows += `<div class="lbx-cut"><span>Payout line - places above are paid this week</span></div>`;
+  }
+  if (paidN && paidN <= 3 && page === 0 && ranked.length > 3) {
+    rows = `<div class="lbx-cut"><span>Payout line - only the podium is paid this week</span></div>` + rows;
+  }
+
+  const empty = !ranked.length ? `
+    <div class="lbx-empty">
+      <b>${weekly ? 'Nobody has earned REP this week yet' : 'No REP recorded yet'}</b>
+      <span>The first contributors take the podium. Every module counts.</span>
+      <div class="lbx-cta">
+        <button onclick="typeof showPage==='function'&&showPage('ask')">Ask a question</button>
+        <button onclick="typeof showPage==='function'&&showPage('markets')">Play 5-minute rounds</button>
+        <button onclick="showRepPage('how')">How REP is earned</button>
+      </div>
     </div>` : '';
 
-  const head = `
-    <div class="lb-head">
-      <span>#</span><span>Wallet</span><span>Rank</span>
-      <span class="num">Questions</span><span class="num">Answers</span>
-      <span class="num">Upvotes</span><span class="num">Accepted</span>
-      <span class="num">Draw</span><span class="num">REP</span>
-    </div>`;
-  el.innerHTML = head + slots + pagination;
+  // Своя строка: если тебя не видно на этой странице - закреплена снизу.
+  let mine = '';
+  if (me) {
+    const idx = ranked.findIndex((e) => e.wallet === me);
+    const visible = idx >= 0 && ((page === 0 && idx < 3) || (idx >= from && idx < to));
+    if (!visible) {
+      const line = paidN ? ranked[paidN - 1] : null;
+      const gap = line ? Math.max(0, Math.ceil(line.rep - (idx >= 0 ? ranked[idx].rep : 0)) + 1) : 0;
+      mine = `<div class="lbx-mine">${idx >= 0
+        ? `<b>You</b><span>#${idx + 1} with ${lbNum(ranked[idx].rep)} REP</span>`
+        : `<b>You</b><span>${weekly ? 'No REP this week yet' : 'No REP yet'}</span>`}
+        ${weekly && line && (idx < 0 || idx >= paidN) ? `<em>${lbNum(gap)} REP to the payout line</em>` : ''}</div>`;
+    }
+  }
+
+  const pagination = totalPages > 1 ? `
+    <div class="lbx-pages">
+      <button onclick="renderLeaderboardPage(${page - 1})" ${page === 0 ? 'disabled' : ''}>\u2190 Prev</button>
+      <span>Page ${page + 1} / ${totalPages} \u00b7 <b>${ranked.length} contributors</b></span>
+      <button onclick="renderLeaderboardPage(${page + 1})" ${page >= totalPages - 1 ? 'disabled' : ''}>Next \u2192</button>
+    </div>` : '';
+
+  const head = rows ? `<div class="lbx-head"><span>#</span><span>Wallet</span><span>Rank</span><span>Where the REP comes from</span><span class="est">${weekly ? 'Est. payout' : ''}</span><span class="rep">REP</span></div>` : '';
+  el.innerHTML = podium + empty + head + rows + pagination + mine;
 }
+
 function renderStatsHTML(isConnected) {
   if (!isConnected) {
     return `
