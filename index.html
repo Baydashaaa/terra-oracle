@@ -42,7 +42,6 @@
   <link rel="stylesheet" href="assets/css/page/android-paint.css?v=611b191a0c">
   <link rel="stylesheet" href="assets/css/page/oc3-ring.css?v=1634e8c3b7">
   <link rel="stylesheet" href="assets/css/page/tariffs.css?v=d6affc1278">
-  <link rel="stylesheet" href="assets/css/page/treasury.css?v=3ecc3f620b">
   <link rel="stylesheet" href="assets/css/page/orbs.css?v=948bb47a53">
   <link rel="stylesheet" href="assets/css/shell.css?v=2de7929054">
   <link rel="stylesheet" href="assets/css/page/about.css?v=df3b6d8f72">
@@ -65,7 +64,7 @@
   <link rel="stylesheet" href="assets/css/page/ui-fix.css?v=1">
   <link rel="stylesheet" href="assets/css/mod-cards.css?v=202611181100">
   <link rel="stylesheet" href="assets/css/readability.css?v=202611180710">
-  <link rel="stylesheet" href="assets/css/page/treasury-v2.css?v=ee48547375">
+  <link rel="stylesheet" href="assets/css/page/treasury-v3.css?v=20261218a">
   <link rel="stylesheet" href="assets/css/page/home-live.css?v=659424da2d">
   <script src="assets/js/seasonal.js?v=4e7c2e0048"></script>
   <script src="assets/js/seasonal-thanksgiving.js?v=73e5617729"></script>
@@ -1022,315 +1021,262 @@
 </div>
  <div id="votes-list"></div>
 </div>
-<div class="page shell-page" id="page-treasury">
+<div class="page shell-page trv" id="page-treasury">
 
+  <!-- Treasury v3 (18 Dec 2026). Every id that treasury.js and
+       treasury-chart.js write to is kept. Classes are new (trv-), so the
+       old tre-* rules in shell.css / shell-fix.css / treasury*.css do not
+       touch this markup. Colour means one thing on this page: WHERE the
+       money sits (violet wallets, gold prize pools, cyan contracts, green
+       buyback) - the same colours in the TVL bar and in each section. -->
 
-  <div class="tre-top">
-  <img class="bg" src="assets/img/bg-treasury.webp" alt="" width="1400" height="795" loading="lazy">
-  <div class="tre-head">
-    <div class="tre-eyebrow">Protocol Finance</div>
-    <h1 style="font-family:'Rajdhani',sans-serif;font-weight:800;font-size:clamp(28px,5vw,44px);margin:0 0 10px;">
-      Treasury <span style="color:var(--gold);">Dashboard</span>
-    </h1>
-    <p style="color:var(--muted);font-size:13px;margin:0;">Live on-chain balances · Terra Classic · columbus-5</p>
-  </div>
-
-  <!-- TVL + график + обновление.
-       Вложенность внутри намеренно та же, что была: treasury-chart.js
-       находит #t-total-tvl и поднимается на два уровня, чтобы встроить
-       график между колонкой цифр и колонкой кнопки. -->
-  <div class="tre-hero">
-    <div>
-      <div style="font-size:9px;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Total Protocol TVL</div>
-      <div style="font-family:'Rajdhani',sans-serif;font-size:40px;font-weight:800;color:var(--gold);line-height:1;" id="t-total-tvl">-</div>
-      <div style="font-size:11px;color:var(--muted);margin-top:4px;" id="t-total-usd">-</div>
-      <div id="t-tvl-delta" style="font-size:11px;font-weight:700;margin-top:6px;font-family:Rajdhani,sans-serif;display:none;"></div>
+  <header class="trv-head">
+    <img class="trv-bg" src="assets/img/bg-treasury.webp" alt="" width="1400" height="795" loading="lazy">
+    <div class="trv-head-copy">
+      <div class="trv-eyebrow"><i class="trv-live"></i>Live on-chain · columbus-5</div>
+      <h1>Treasury</h1>
+      <p>Every LUNC the protocol holds, where it sits and where it goes. All figures are read straight from the chain.</p>
     </div>
-    <div style="text-align:right;">
-      <div style="font-size:9px;color:var(--muted);margin-bottom:6px;" id="t-last-updated">-</div>
-      <button onclick="loadTreasuryData()" id="t-refresh-btn"
-        style="background:rgba(84,147,247,0.08);border:1px solid rgba(84,147,247,0.2);
-        color:var(--accent);border-radius:8px;padding:8px 18px;
-        font-family:'Exo 2',sans-serif;font-size:11px;cursor:pointer;transition:all 0.2s;">
-        &#8635; Refresh
-      </button>
+    <div class="trv-head-meta">
+      <span id="t-last-updated">-</span>
+      <button type="button" class="trv-btn" onclick="loadTreasuryData()" id="t-refresh-btn">&#8635; Refresh</button>
     </div>
-  </div>
+  </header>
 
-  </div><!-- /.tre-top -->
+  <!-- TVL. treasury-chart.js finds #t-total-tvl, goes up two levels
+       (.trv-tvl) and inserts the chart right after .trv-tvl-main. -->
+  <section class="trv-tvl">
+    <div class="trv-tvl-main">
+      <div class="trv-lbl">Total value held by the protocol</div>
+      <div class="trv-tvl-fig" id="t-total-tvl">-</div>
+      <div class="trv-tvl-sub"><span id="t-total-usd">-</span><span id="t-tvl-delta" style="display:none"></span></div>
 
-  <!-- Пулы -->
-  <div class="tre-sec">
-    <div class="tre-sec-tag"><b>&#9672; Pools</b><span>Where incoming LUNC waits before it is paid out.</span></div>
-    <div class="tre-pools">
-
-      <div class="tre-card">
-        <img class="tre-ic" src="assets/img/icons/t-protocol.webp" alt="" width="128" height="128" loading="lazy">
-          <div class="tre-wal-top">
-          <span class="tre-wal-name" style="color:var(--accent);">Protocol Treasury</span>
-          <span class="tre-wal-pct" style="background:rgba(84,147,247,.12);color:var(--accent);">Q&amp;A · CHAT · DRAW</span>
+      <div class="trv-comp" id="trv-comp">
+        <div class="trv-comp-bar" id="trv-comp-bar">
+          <i data-k="wallets"></i><i data-k="pools"></i><i data-k="house"></i><i data-k="buyback"></i>
         </div>
-        <div class="tre-wal-bal" id="t-oracle-bal">-</div>
-        <div class="tre-wal-usd" id="t-oracle-usd">-</div>
-        <div class="tre-addr">
-          <span>terra1cjpw…2sqesw</span>
-          <button onclick="tCopyAddr(event,'terra1cjpwx84jj2u822wmzuylfzsf99rr3gdn2sqesw')" title="Copy address">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="tre-card">
-        <img class="tre-ic" src="assets/img/icons/t-daily.webp" alt="" width="128" height="128" loading="lazy">
-          <div class="tre-wal-top">
-          <span class="tre-wal-name" style="color:var(--gold);">Daily Draw Pool</span>
-          <span class="tre-wal-pct" style="background:rgba(245,197,24,.12);color:var(--gold);" id="t-daily-countdown">-</span>
-        </div>
-        <div class="tre-wal-bal" id="t-draw-bal">-</div>
-        <div class="tre-wal-usd" id="t-draw-usd">-</div>
-        <div class="tre-addr">
-          <span>terra1d9ga…sul6tm</span>
-          <button onclick="tCopyAddr(event,'terra1d9ga3dzhg63v6rmm8ahts55ekjpwlm6dusw5cwhpt60s6t0actqqsul6tm')" title="Copy address">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="tre-card">
-        <img class="tre-ic" src="assets/img/icons/t-weekly.webp" alt="" width="128" height="128" loading="lazy">
-          <div class="tre-wal-top">
-          <span class="tre-wal-name" style="color:#a78bfa;">Weekly Draw Pool</span>
-          <span class="tre-wal-pct" style="background:rgba(167,139,250,.12);color:#a78bfa;" id="t-weekly-countdown">-</span>
-        </div>
-        <div class="tre-wal-bal" id="t-weekly-bal">-</div>
-        <div class="tre-wal-usd" id="t-weekly-usd">-</div>
-        <div class="tre-addr">
-          <span>terra19w39…d7dmd8</span>
-          <button onclick="tCopyAddr(event,'terra19w39c3qz6kc756hap92x374reptah9kp5825f5c67hmquy383r5qd7dmd8')" title="Copy address">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-          </button>
-        </div>
-      </div>
-
-      <div class="tre-card">
-        <img class="tre-ic" src="assets/img/icons/t-circuit.webp" alt="" width="128" height="128" loading="lazy">
-          <div class="tre-wal-top">
-          <span class="tre-wal-name" style="color:#38d9d0;">Circuit Pool</span>
-          <span class="tre-wal-pct" style="background:rgba(56,217,208,.12);color:#38d9d0;" id="t-circuit-zones">-</span>
-        </div>
-        <div class="tre-wal-bal" id="t-circuit-bal">-</div>
-        <div class="tre-wal-usd" id="t-circuit-usd">-</div>
-        <div class="tre-addr">
-          <span>terra1e53v…q6mjsr</span>
-          <button onclick="tCopyAddr(event,'terra1e53vkyt829lqjq38tqxlukgqsg9mxlwdq6mjsr')" title="Copy address">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
-          </button>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Доли TCO: узкая полоса, а не ещё две карточки. Слева накопленное,
-       справа движение бондинг-кривой к порогу листинга. -->
-  <div class="tre-sec">
-    <div class="tre-sec-tag"><b>&#9672; TCO buyback</b><span>12% of every Circuit round becomes TCO - half distributed to zone holders, half sent to the burn wallet, where it is held until the burn itself becomes possible.</span></div>
-    <div class="tre-card tre-tco">
-      <div class="tre-tco-figs">
-        <div>
-          <div class="tre-tco-lbl">Awaiting purchase</div>
-          <div class="tre-tco-val" id="t-tco-buy">-</div>
-          <div class="tre-tco-sub">LUNC on the buyback wallet</div>
-        </div>
-        <div>
-          <div class="tre-tco-lbl">Held for burn</div>
-          <div class="tre-tco-val" style="color:#ff8a7a;" id="t-tco-burn">-</div>
-          <div class="tre-tco-sub">TCO waiting for the whitelist</div>
-        </div>
-      </div>
-      <div class="tre-tco-curve">
-        <div class="tre-tco-curve-top">
-          <span class="tre-tco-lbl">Bonding curve</span>
-          <span class="tre-tco-pct" id="t-curve-pct">-</span>
-        </div>
-        <div class="tre-curve-track"><i id="t-curve-bar" style="width:0%"></i></div>
-        <div class="tre-tco-sub" id="t-curve-note">-</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Markets: та же узкая полоса, что TCO. Слева что лежит в контракте
-       рынков, справа из чего это состоит и сколько уже выплачено. -->
-  <div class="tre-sec">
-    <div class="tre-sec-tag"><b>&#9672; Markets escrow</b><span>Creator bonds and predictions held by the markets contract until each market settles.</span></div>
-    <div class="tre-card tre-tco tre-mk" id="t-markets">
-      <div class="tre-tco-figs">
-        <div>
-          <div class="tre-tco-lbl">In escrow</div>
-          <div class="tre-tco-val" style="color:#C8B8FF;" id="tm-balance">-</div>
-          <div class="tre-tco-sub"><span id="tm-live">-</span> live markets</div>
-        </div>
-        <div>
-          <div class="tre-tco-lbl">Creator bonds</div>
-          <div class="tre-tco-val" style="color:#F2D45C;" id="tm-bonds">-</div>
-          <div class="tre-tco-sub">returned at settlement</div>
-        </div>
-        <div>
-          <div class="tre-tco-lbl">In predictions</div>
-          <div class="tre-tco-val" style="color:#3BE38A;" id="tm-pools">-</div>
-          <div class="tre-tco-sub">paid to the winners</div>
-        </div>
-      </div>
-      <div class="tre-tco-curve">
-        <div class="tre-tco-curve-top">
-          <span class="tre-tco-lbl">Paid out from losing sides</span>
-          <a class="tre-tco-pct tre-mk-link" href="https://finder.terraport.finance/mainnet/address/terra1rz70ljfnfpppeg9tksszca23x8w97qrdql0z7yqn4ewf6aftc45qsrgge2" target="_blank" rel="noopener">contract &rarr;</a>
-        </div>
-        <div class="tre-mk-split" role="img" aria-label="Losing side split: 2.5% treasury, 2.5% draw pools, 3% creator, 2% boost, 90% winners">
-          <i style="flex:25;background:#5493f7"></i><i style="flex:25;background:#f5c518"></i><i style="flex:30;background:#A855F7"></i><i style="flex:20;background:#22d3ee"></i>
-        </div>
-        <div class="tre-mk-legend">
-          <span><i style="background:#5493f7"></i>Treasury <b id="tm-treasury">-</b></span>
-          <span><i style="background:#f5c518"></i>Draw pools <b id="tm-draw">-</b></span>
-          <span><i style="background:#A855F7"></i>Creators <b id="tm-creators">-</b></span>
-          <span><i style="background:#22d3ee"></i>Boost <b id="tm-boost">-</b></span>
-        </div>
-        <div class="tre-tco-sub" id="tm-settled">-</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Rounds house: капитал казны 5-минутных раундов. Лежит в контракте
-       раундов, а не в кошельке, поэтому без этого блока перевод 500K из
-       Liquidity и Reserve выглядел на странице как потеря. -->
-  <div class="tre-sec">
-    <div class="tre-sec-tag"><b>&#9672; Rounds house</b><span>Protocol capital in the 5-minute rounds contract. The house takes the empty side of a round so it can be played.</span></div>
-    <div class="tre-card tre-tco tre-mk" id="t-rounds">
-      <div class="tre-tco-figs">
-        <div>
-          <div class="tre-tco-lbl">House capital</div>
-          <div class="tre-tco-val" style="color:#38d9d0;" id="tr-house">-</div>
-          <div class="tre-tco-sub">up to <span id="tr-cap">-</span> per round</div>
-        </div>
-        <div>
-          <div class="tre-tco-lbl">Result since launch</div>
-          <div class="tre-tco-val" id="tr-pnl">-</div>
-          <div class="tre-tco-sub">started with <span id="tr-seed">-</span></div>
-        </div>
-        <div>
-          <div class="tre-tco-lbl">In play</div>
-          <div class="tre-tco-val" style="color:#3BE38A;" id="tr-play">-</div>
-          <div class="tre-tco-sub">players' stakes and winnings to collect</div>
-        </div>
-      </div>
-      <div class="tre-tco-curve">
-        <div class="tre-tco-curve-top">
-          <span class="tre-tco-lbl">Where the capital came from</span>
-          <a class="tre-tco-pct tre-mk-link" href="https://finder.terraport.finance/mainnet/address/terra1n73g3el7a86ytmtvzds22c7h6dx6tpryrrdqeh2cmu4p3a2fcr9q79v4mp" target="_blank" rel="noopener">contract &rarr;</a>
-        </div>
-        <div class="tre-mk-split" role="img" aria-label="House capital: 300,000 LUNC from Liquidity, 200,000 LUNC from Reserve">
-          <i style="flex:60;background:#ffd700"></i><i style="flex:40;background:#5493f7"></i>
-        </div>
-        <div class="tre-mk-legend">
-          <span><i style="background:#ffd700"></i>Liquidity <b>300.0K LUNC</b></span>
-          <span><i style="background:#5493f7"></i>Reserve <b>200.0K LUNC</b></span>
-          <span><i style="background:#A855F7"></i>Fees for treasury <b id="tr-fees">-</b></span>
-        </div>
-        <div class="tre-tco-sub" id="tr-note">Moved on 17 Dec 2026. Only the council multisig (2 of 3) can take it out. Half of every round's fee comes back here, half goes to the treasury.</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Нижний ярус: распределение слева, движение средств справа -->
-  <div class="tre-lower">
-
-    <div class="tre-sec">
-      <div class="tre-sec-tag"><b>&#9672; Distribution</b><span>The plan governs incoming funds - bars show where the inflow actually went.</span></div>
-      <div class="tre-card">
-        <div class="tre-rows">
-        <div class="tre-row">
-          <div class="tre-row-top">
-            <span class="tre-row-name"><img class="tre-ic-sm" src="assets/img/icons/t-rep.webp" alt="" width="128" height="128" loading="lazy">REP Rewards</span>
-            <span class="tre-row-amt" id="t-rewards-bal">-</span>
-          </div>
-          <div class="tre-row-track">
-            <i id="t-rewards-bar" style="width:0%;background:#66ffaa;"></i>
-            <b style="left:25%;" title="target 25%"></b>
-          </div>
-          <div class="tre-row-foot">
-            <span id="t-rewards-pct" style="color:#66ffaa;">-</span>
-            <span>target 25% · <span id="t-rewards-usd">-</span></span>
-            <span class="tre-row-addr">terra10gf6…fezq9q
-              <button onclick="tCopyAddr(event,'terra10gf6zq5f0nrpcx0k2zlsrv79ec28p320fezq9q')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
-            </span>
-          </div>
-        </div>
-        <div class="tre-row">
-          <div class="tre-row-top">
-            <span class="tre-row-name"><img class="tre-ic-sm" src="assets/img/icons/t-reserve.webp" alt="" width="128" height="128" loading="lazy">Reserve</span>
-            <span class="tre-row-amt" id="t-reserve-bal">-</span>
-          </div>
-          <div class="tre-row-track">
-            <i id="t-reserve-bar" style="width:0%;background:#5493f7;"></i>
-            <b style="left:15%;" title="target 15%"></b>
-          </div>
-          <div class="tre-row-foot">
-            <span id="t-reserve-pct" style="color:#5493f7;">-</span>
-            <span>target 15% · <span id="t-reserve-usd">-</span></span>
-            <span class="tre-row-addr">terra1e0m2…aeuw3a
-              <button onclick="tCopyAddr(event,'terra1e0m2ajgn5m8tq9dehu5w5zlvaklagdpcaeuw3a')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
-            </span>
-          </div>
-        </div>
-        <div class="tre-row">
-          <div class="tre-row-top">
-            <span class="tre-row-name"><img class="tre-ic-sm" src="assets/img/icons/t-liquidity.webp" alt="" width="128" height="128" loading="lazy">Liquidity</span>
-            <span class="tre-row-amt" id="t-liquidity-bal">-</span>
-          </div>
-          <div class="tre-row-track">
-            <i id="t-liquidity-bar" style="width:0%;background:#f5c518;"></i>
-            <b style="left:50%;" title="target 50%"></b>
-          </div>
-          <div class="tre-row-foot">
-            <span id="t-liquidity-pct" style="color:#f5c518;">-</span>
-            <span>target 50% · <span id="t-liquidity-usd">-</span></span>
-            <span class="tre-row-addr">terra1n9nt…zcyxef
-              <button onclick="tCopyAddr(event,'terra1n9ntqdyf9st6x8uxz5fswa282evu2kgpzcyxef')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
-            </span>
-          </div>
-        </div>
-        <div class="tre-row">
-          <div class="tre-row-top">
-            <span class="tre-row-name"><img class="tre-ic-sm" src="assets/img/icons/t-development.webp" alt="" width="128" height="128" loading="lazy">Development</span>
-            <span class="tre-row-amt" id="t-dev-bal">-</span>
-          </div>
-          <div class="tre-row-track">
-            <i id="t-dev-bar" style="width:0%;background:#c9a0ff;"></i>
-            <b style="left:10%;" title="target 10%"></b>
-          </div>
-          <div class="tre-row-foot">
-            <span id="t-dev-pct" style="color:#c9a0ff;">-</span>
-            <span>target 10% · <span id="t-dev-usd">-</span></span>
-            <span class="tre-row-addr">terra17928…ttyw5j
-              <button onclick="tCopyAddr(event,'terra17928vmmve4tjkyh6swc2s2dfvthdpjqhttyw5j')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>
-            </span>
-          </div>
-        </div>
-        </div>
-        <div class="tre-dist-note" id="t-dist-note">Measuring the last 30 days of inflow…</div>
-      </div>
-    </div>
-
-    <div class="tre-sec">
-      <div class="tre-sec-tag"><b>&#9672; Money movement</b><span>Protocol Treasury · latest transfers.</span></div>
-      <div class="tre-card">
-        <div class="tre-txs" id="t-recent-txs">
-          <div style="color:var(--muted);font-size:12px;padding:20px 0;text-align:center;">Loading…</div>
+        <div class="trv-comp-legend">
+          <a href="#trv-s1" data-k="wallets"><i></i><span>Treasury wallets</span><b>-</b><em>-</em></a>
+          <a href="#trv-s2" data-k="pools"><i></i><span>Prize pools</span><b>-</b><em>-</em></a>
+          <a href="#trv-s3" data-k="house"><i></i><span>Rounds house</span><b>-</b><em>-</em></a>
+          <a href="#trv-s4" data-k="buyback"><i></i><span>TCO buyback</span><b>-</b><em>-</em></a>
         </div>
       </div>
     </div>
+  </section>
 
-  </div>
+  <!-- How money moves: three steps, so the rest of the page reads in order -->
+  <section class="trv-flow" aria-label="How money moves">
+    <div class="trv-step">
+      <span class="trv-step-n">1</span>
+      <div><b>You pay</b><p>Questions, chat, NFT mints, market and round fees</p></div>
+    </div>
+    <span class="trv-arrow" aria-hidden="true"></span>
+    <div class="trv-step">
+      <span class="trv-step-n">2</span>
+      <div><b>Protocol Treasury collects</b><p>Draw tickets go straight to the prize pools</p></div>
+    </div>
+    <span class="trv-arrow" aria-hidden="true"></span>
+    <div class="trv-step">
+      <span class="trv-step-n">3</span>
+      <div><b>Split every week</b><p>25% REP rewards · 15% reserve · 50% liquidity · 10% development</p></div>
+    </div>
+  </section>
+
+  <!-- 01 Treasury wallets -->
+  <section class="trv-sec" id="trv-s1" style="--c:var(--trv-wallets)">
+    <div class="trv-sec-head">
+      <span class="trv-n">01</span>
+      <div><h2>Treasury wallets</h2><p>The main wallet collects income, then splits it between four wallets by a fixed plan.</p></div>
+      <div class="trv-sec-sum" data-sum="wallets">-</div>
+    </div>
+
+    <div class="trv-split">
+      <div class="trv-card trv-main">
+        <div class="trv-card-top">
+          <img src="assets/img/icons/t-protocol.webp" alt="" width="128" height="128" loading="lazy">
+          <div><div class="trv-name">Protocol Treasury</div><div class="trv-chip">Collects Q&amp;A · Chat · Draw</div></div>
+        </div>
+        <div class="trv-fig" id="t-oracle-bal">-</div>
+        <div class="trv-usd" id="t-oracle-usd">-</div>
+        <div class="trv-gauge" data-g="share"><div><span>Share of TVL</span><b>-</b></div><div class="trv-track"><i></i></div></div>
+        <div class="trv-addr"><span>terra1cjpw…2sqesw</span>
+          <button onclick="tCopyAddr(event,'terra1cjpwx84jj2u822wmzuylfzsf99rr3gdn2sqesw')" title="Copy address"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      </div>
+
+      <div class="trv-card trv-dist">
+        <div class="trv-dist-head"><span>Wallet</span><span>Balance</span><span>Last 30 days: actual vs plan</span></div>
+
+        <div class="trv-drow">
+          <div class="trv-dname"><img src="assets/img/icons/t-rep.webp" alt="" width="128" height="128" loading="lazy"><div><b>REP Rewards</b><span>Paid to top contributors</span></div></div>
+          <div class="trv-damt"><b id="t-rewards-bal">-</b><span id="t-rewards-usd">-</span></div>
+          <div class="trv-dbar"><div class="trv-track"><i id="t-rewards-bar" style="width:0%"></i><u style="left:25%" title="plan 25%"></u></div>
+            <div class="trv-dfoot"><span id="t-rewards-pct">-</span><span>plan 25%</span></div></div>
+          <div class="trv-daddr">terra10gf6…fezq9q<button onclick="tCopyAddr(event,'terra10gf6zq5f0nrpcx0k2zlsrv79ec28p320fezq9q')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        </div>
+
+        <div class="trv-drow">
+          <div class="trv-dname"><img src="assets/img/icons/t-reserve.webp" alt="" width="128" height="128" loading="lazy"><div><b>Reserve</b><span>Safety buffer</span></div></div>
+          <div class="trv-damt"><b id="t-reserve-bal">-</b><span id="t-reserve-usd">-</span></div>
+          <div class="trv-dbar"><div class="trv-track"><i id="t-reserve-bar" style="width:0%"></i><u style="left:15%" title="plan 15%"></u></div>
+            <div class="trv-dfoot"><span id="t-reserve-pct">-</span><span>plan 15%</span></div></div>
+          <div class="trv-daddr">terra1e0m2…aeuw3a<button onclick="tCopyAddr(event,'terra1e0m2ajgn5m8tq9dehu5w5zlvaklagdpcaeuw3a')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        </div>
+
+        <div class="trv-drow">
+          <div class="trv-dname"><img src="assets/img/icons/t-liquidity.webp" alt="" width="128" height="128" loading="lazy"><div><b>Liquidity</b><span>Market depth for LUNC and TCO</span></div></div>
+          <div class="trv-damt"><b id="t-liquidity-bal">-</b><span id="t-liquidity-usd">-</span></div>
+          <div class="trv-dbar"><div class="trv-track"><i id="t-liquidity-bar" style="width:0%"></i><u style="left:50%" title="plan 50%"></u></div>
+            <div class="trv-dfoot"><span id="t-liquidity-pct">-</span><span>plan 50%</span></div></div>
+          <div class="trv-daddr">terra1n9nt…zcyxef<button onclick="tCopyAddr(event,'terra1n9ntqdyf9st6x8uxz5fswa282evu2kgpzcyxef')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        </div>
+
+        <div class="trv-drow">
+          <div class="trv-dname"><img src="assets/img/icons/t-development.webp" alt="" width="128" height="128" loading="lazy"><div><b>Development</b><span>Building the protocol</span></div></div>
+          <div class="trv-damt"><b id="t-dev-bal">-</b><span id="t-dev-usd">-</span></div>
+          <div class="trv-dbar"><div class="trv-track"><i id="t-dev-bar" style="width:0%"></i><u style="left:10%" title="plan 10%"></u></div>
+            <div class="trv-dfoot"><span id="t-dev-pct">-</span><span>plan 10%</span></div></div>
+          <div class="trv-daddr">terra17928…ttyw5j<button onclick="tCopyAddr(event,'terra17928vmmve4tjkyh6swc2s2dfvthdpjqhttyw5j')" title="Copy address"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+        </div>
+
+        <div class="trv-note" id="t-dist-note">Measuring the last 30 days of inflow…</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 Prize pools -->
+  <section class="trv-sec" id="trv-s2" style="--c:var(--trv-pools)">
+    <div class="trv-sec-head">
+      <span class="trv-n">02</span>
+      <div><h2>Prize pools</h2><p>Money waiting to be paid to players. Each pool empties when its draw or round ends.</p></div>
+      <div class="trv-sec-sum" data-sum="pools">-</div>
+    </div>
+    <div class="trv-pools">
+      <div class="trv-card trv-pool">
+        <div class="trv-card-top">
+          <img src="assets/img/icons/t-daily.webp" alt="" width="128" height="128" loading="lazy">
+          <div><div class="trv-name">Daily Draw</div><div class="trv-chip">Draw in <b id="t-daily-countdown">-</b></div></div>
+        </div>
+        <div class="trv-fig" id="t-draw-bal">-</div>
+        <div class="trv-usd" id="t-draw-usd">-</div>
+        <div class="trv-gauge" data-g="daily"><div><span>Day progress</span><b>-</b></div><div class="trv-track"><i></i></div></div>
+        <div class="trv-addr"><span>terra1d9ga…sul6tm</span>
+          <button onclick="tCopyAddr(event,'terra1d9ga3dzhg63v6rmm8ahts55ekjpwlm6dusw5cwhpt60s6t0actqqsul6tm')" title="Copy address"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      </div>
+      <div class="trv-card trv-pool">
+        <div class="trv-card-top">
+          <img src="assets/img/icons/t-weekly.webp" alt="" width="128" height="128" loading="lazy">
+          <div><div class="trv-name">Weekly Draw</div><div class="trv-chip">Draw in <b id="t-weekly-countdown">-</b></div></div>
+        </div>
+        <div class="trv-fig" id="t-weekly-bal">-</div>
+        <div class="trv-usd" id="t-weekly-usd">-</div>
+        <div class="trv-gauge" data-g="weekly"><div><span>Week progress</span><b>-</b></div><div class="trv-track"><i></i></div></div>
+        <div class="trv-addr"><span>terra19w39…d7dmd8</span>
+          <button onclick="tCopyAddr(event,'terra19w39c3qz6kc756hap92x374reptah9kp5825f5c67hmquy383r5qd7dmd8')" title="Copy address"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      </div>
+      <div class="trv-card trv-pool">
+        <div class="trv-card-top">
+          <img src="assets/img/icons/t-circuit.webp" alt="" width="128" height="128" loading="lazy">
+          <div><div class="trv-name">Circuit</div><div class="trv-chip">Zones <b id="t-circuit-zones">-</b></div></div>
+        </div>
+        <div class="trv-fig" id="t-circuit-bal">-</div>
+        <div class="trv-usd" id="t-circuit-usd">-</div>
+        <div class="trv-gauge" data-g="board"><div><span>Board filled</span><b>-</b></div><div class="trv-track"><i></i></div></div>
+        <div class="trv-addr"><span>terra1e53v…q6mjsr</span>
+          <button onclick="tCopyAddr(event,'terra1e53vkyt829lqjq38tqxlukgqsg9mxlwdq6mjsr')" title="Copy address"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 Contracts: rounds house (protocol money, in TVL) and markets escrow
+       (players' money, NOT in TVL - said on the card so nobody adds it up) -->
+  <section class="trv-sec" id="trv-s3" style="--c:var(--trv-house)">
+    <div class="trv-sec-head">
+      <span class="trv-n">03</span>
+      <div><h2>Held in smart contracts</h2><p>Funds locked in the game contracts. Only the contract or the council multisig can move them.</p></div>
+      <div class="trv-sec-sum" data-sum="house">-</div>
+    </div>
+    <div class="trv-two">
+      <div class="trv-card trv-ct" id="t-rounds">
+        <div class="trv-ct-top">
+          <div><div class="trv-name">Rounds house</div><p class="trv-desc">Protocol capital for the 5-minute rounds. The house takes the empty side so every round can be played.</p></div>
+          <a class="trv-link" href="https://finder.terraport.finance/mainnet/address/terra1n73g3el7a86ytmtvzds22c7h6dx6tpryrrdqeh2cmu4p3a2fcr9q79v4mp" target="_blank" rel="noopener">Contract &#8599;</a>
+        </div>
+        <div class="trv-stats">
+          <div><span>House capital</span><b id="tr-house">-</b><em>up to <i id="tr-cap">-</i> per round</em></div>
+          <div><span>Result since launch</span><b id="tr-pnl">-</b><em>started with <i id="tr-seed">-</i></em></div>
+          <div><span>In play</span><b id="tr-play">-</b><em>players' stakes and winnings</em></div>
+        </div>
+        <div class="trv-mini">
+          <div class="trv-lbl">Where the capital came from</div>
+          <div class="trv-seg" role="img" aria-label="300,000 LUNC from Liquidity, 200,000 LUNC from Reserve"><i style="flex:60;--s:#f5c542"></i><i style="flex:40;--s:#5b8cff"></i></div>
+          <div class="trv-leg">
+            <span><i style="--s:#f5c542"></i>Liquidity <b>300.0K LUNC</b></span>
+            <span><i style="--s:#5b8cff"></i>Reserve <b>200.0K LUNC</b></span>
+            <span><i style="--s:#a78bfa"></i>Fees for treasury <b id="tr-fees">-</b></span>
+          </div>
+          <div class="trv-note" id="tr-note">Moved on 17 Dec 2026. Only the council multisig (2 of 3) can take it out. Half of every round's fee comes back here, half goes to the treasury.</div>
+        </div>
+      </div>
+
+      <div class="trv-card trv-ct trv-escrow" id="t-markets">
+        <div class="trv-ct-top">
+          <div><div class="trv-name">Markets escrow <span class="trv-tag">Players' funds · not in TVL</span></div><p class="trv-desc">Creator bonds and predictions, held by the markets contract until each market settles.</p></div>
+          <a class="trv-link" href="https://finder.terraport.finance/mainnet/address/terra1rz70ljfnfpppeg9tksszca23x8w97qrdql0z7yqn4ewf6aftc45qsrgge2" target="_blank" rel="noopener">Contract &#8599;</a>
+        </div>
+        <div class="trv-stats">
+          <div><span>In escrow</span><b id="tm-balance">-</b><em><i id="tm-live">-</i> live markets</em></div>
+          <div><span>Creator bonds</span><b id="tm-bonds">-</b><em>returned at settlement</em></div>
+          <div><span>In predictions</span><b id="tm-pools">-</b><em>paid to the winners</em></div>
+        </div>
+        <div class="trv-mini">
+          <div class="trv-lbl">Paid out from losing sides (10%)</div>
+          <div class="trv-seg" role="img" aria-label="Losing side split: 2.5% treasury, 2.5% draw pools, 3% creator, 2% boost"><i style="flex:25;--s:#a78bfa"></i><i style="flex:25;--s:#f5c542"></i><i style="flex:30;--s:#e879f9"></i><i style="flex:20;--s:#22d3ee"></i></div>
+          <div class="trv-leg">
+            <span><i style="--s:#a78bfa"></i>Treasury <b id="tm-treasury">-</b></span>
+            <span><i style="--s:#f5c542"></i>Draw pools <b id="tm-draw">-</b></span>
+            <span><i style="--s:#e879f9"></i>Creators <b id="tm-creators">-</b></span>
+            <span><i style="--s:#22d3ee"></i>Boost <b id="tm-boost">-</b></span>
+          </div>
+          <div class="trv-note" id="tm-settled">-</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 TCO buyback -->
+  <section class="trv-sec" id="trv-s4" style="--c:var(--trv-buyback)">
+    <div class="trv-sec-head">
+      <span class="trv-n">04</span>
+      <div><h2>TCO buyback</h2><p>12% of every Circuit round buys TCO: half goes to zone holders, half is held for burn until burning becomes possible.</p></div>
+      <div class="trv-sec-sum" data-sum="buyback">-</div>
+    </div>
+    <div class="trv-card trv-tco">
+      <div class="trv-stats">
+        <div><span>Awaiting purchase</span><b id="t-tco-buy">-</b><em>LUNC on the buyback wallet</em></div>
+        <div><span>Held for burn</span><b id="t-tco-burn">-</b><em>TCO waiting for the whitelist</em></div>
+      </div>
+      <div class="trv-curve">
+        <div class="trv-curve-top"><span class="trv-lbl">Bonding curve progress</span><b id="t-curve-pct">-</b></div>
+        <div class="trv-track trv-track-lg"><i id="t-curve-bar" style="width:0%"></i></div>
+        <div class="trv-note" id="t-curve-note">-</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 Activity -->
+  <section class="trv-sec" id="trv-s5" style="--c:var(--trv-wallets)">
+    <div class="trv-sec-head">
+      <span class="trv-n">05</span>
+      <div><h2>Latest movements</h2><p>Transfers in and out of the Protocol Treasury. Every row links to the transaction on chain.</p></div>
+    </div>
+    <div class="trv-card trv-txcard">
+      <div class="trv-txs" id="t-recent-txs">
+        <div class="trv-empty">Loading…</div>
+      </div>
+    </div>
+  </section>
+
 </div>
 <div class="page shell-page" id="page-about">
 
@@ -1872,8 +1818,13 @@
   <script src="assets/js/draw-schedule.js?v=bb525a60fc"></script>
   <script src="assets/js/treasury.js?v=ccbccce792"></script>
   <script src="assets/js/treasury-chart.js?v=42499f9bfd"></script>
+<<<<<<< HEAD
   <script src="assets/js/page/treasury-vaults.js?v=4b4e872c36" defer></script>
   <script src="assets/js/page/home-live.js?v=e666bb9038" defer></script>
+=======
+  <script src="assets/js/page/treasury-v3.js?v=9dfe298cec" defer></script>
+  <script src="assets/js/page/home-live.js?v=e666bb9038" defer></script>
+>>>>>>> treasury: v3 layout - TVL composition bar, money flow, numbered sections, one colour per place
   <script src="assets/js/signAction.js?v=b5b226fdd5"></script>
   <!-- Клиент контракта Oracle Mask: источник списка NFT вместо nft.lunc.tools -->
   <script src="assets/js/oracle-nft-client.js?v=f57710262f"></script>
