@@ -59,14 +59,8 @@
   background-size:220% 100%;animation:skMove 1.4s linear infinite;
 }
 
-/* Наклон карточек модулей и блик за курсором */
+/* Наклон карточек модулей (блик за курсором убран) */
 .motion-on .mod{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s;will-change:transform}
-.motion-on .mod .tilt-glare{
-  position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;opacity:0;transition:opacity .3s;
-  background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.16),transparent 55%);
-  mix-blend-mode:screen;
-}
-.motion-on .mod:hover .tilt-glare{opacity:1}
 
 /* Цифры таймера: новая въезжает сверху */
 .motion-on .clock b.tick{animation:tickIn .32s cubic-bezier(.2,.7,.2,1)}

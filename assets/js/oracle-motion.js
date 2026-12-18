@@ -306,10 +306,7 @@
   function tilt(card) {
     if (!FINE || card._tilt) return;
     card._tilt = true;
-    var glare = document.createElement('span');
-    glare.className = 'tilt-glare';
-    glare.setAttribute('aria-hidden', 'true');
-    card.appendChild(glare);
+    // the cursor glare inside the card was removed on purpose (2026-12-18)
     var raf = 0;
     card.addEventListener('pointermove', function (e) {
       var r = card.getBoundingClientRect();

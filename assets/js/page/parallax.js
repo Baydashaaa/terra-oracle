@@ -1,12 +1,10 @@
 /* ══════════════════════════════════════════════════════════
-   PARALLAX + CURSOR ENERGY - optimized (disabled on mobile)
+   PARALLAX (cursor glow removed 2026-12-18) - optimized (disabled on mobile)
    ══════════════════════════════════════════════════════════ */
 (function() {
   if (window.matchMedia('(hover: none)').matches) return;
-  const cursorEnergy = document.getElementById('cursor-energy');
   const energyField  = document.getElementById('energy-field');
   let mx = window.innerWidth / 2, my = window.innerHeight / 2;
-  let cx = mx, cy = my;
   let rafId = null, moved = false;
 
   document.addEventListener('mousemove', e => {
@@ -17,12 +15,6 @@
     rafId = requestAnimationFrame(tick);
     if (!moved) return;
     moved = false;
-    cx += (mx - cx) * 0.07;
-    cy += (my - cy) * 0.07;
-    if (cursorEnergy) {
-      cursorEnergy.style.left = cx + 'px';
-      cursorEnergy.style.top  = cy + 'px';
-    }
     if (energyField) {
       const ox = (mx / window.innerWidth  - 0.5) * 18;
       const oy = (my / window.innerHeight - 0.5) * 12;

@@ -18,7 +18,6 @@
 .mods > .mod > img{transition:transform .6s cubic-bezier(.2,.7,.2,1),filter .4s}
 .mods > .mod:hover > img{transform:scale(1.06);filter:brightness(1.12) saturate(1.15)}
 /* glare under the text, softer */
-.motion-on .mods > .mod .tilt-glare{z-index:2;mix-blend-mode:soft-light}
 /* rim light in the card's tone */
 .mods > .mod::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;
   box-shadow:inset 0 0 0 1px rgba(var(--tone-rgb),.0),inset 0 -40px 60px -40px rgba(var(--tone-rgb),.0);transition:box-shadow .3s}
