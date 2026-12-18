@@ -70,6 +70,9 @@
     'terra17gk9l2zmpkh0pxk5qg4fct4yvapet7cm9kpmuu': { n: 'Reputation admin', g: 'treasury', op: 1, external: 1 },
     'terra10zptfez4jdvakrhu58q4nqj2te7mnpewqhu27a': { n: 'TCO burn wallet (old)', g: 'circuit', op: 1, external: 1 },
     'terra1pj6t6v4czktz7znzq8xk2ny2yh7pdwen4jw8z4zz86zrac6ur9vqqkwcls': { n: 'Oracle Score contract', g: 'qa', external: 1 },
+    'terra1x8gxjxgq7eq2hu7yswcn76dw7snzpeu782nyez': { n: 'Council signer (old)', g: 'treasury', op: 1, external: 1 },
+    'terra1mfrmllxpccnnawpxn6pn8nl6qmcemdxwnm3g0p': { n: 'Reputation admin (old)', g: 'treasury', op: 1, external: 1 },
+    'terra10u209ehlww30hknp85z0rq5uz3q5jx3pclx9xt': { n: 'Contract admin (old)', g: 'treasury', op: 1, external: 1 },
   };
   // Chain module accounts: sha256(name)[:20]. Gas fees and burn tax land here.
   const MODULES = new Set([
@@ -251,7 +254,9 @@
       label = who(send.from) + ' · gas for ' + who(send.to);
       group = A[send.from].g;
     } else if (send && isProto(send.to) && A[send.from] && A[send.from].op) {
-      label = who(send.from) + ' · returned to ' + who(send.to);
+      label = /\(old\)/.test(who(send.from))
+        ? 'Key rotation · leftover gas from ' + who(send.from).replace(' (old)', '')
+        : who(send.from) + ' · returned to ' + who(send.to);
       group = A[send.to].g;
     } else if (send && isProto(send.from) && isProto(send.to)) {
       const f = who(send.from), t = who(send.to);
