@@ -82,6 +82,11 @@
       if (!pts || pts.length < 4) return;
       var x1 = +pts[0], y1 = +pts[1], x2 = +pts[pts.length - 2], y2 = +pts[pts.length - 1];
       var a = nodeAt(nodes, x1, y1, 'right'), b = nodeAt(nodes, x2, y2, 'left');
+      // Связи внутри колонки (пул -> казна) идут вертикально: узлы по именам.
+      if ((!a || !b) && p.dataset.from) {
+        a = nodes.filter(function (n) { return n.title === p.dataset.from; })[0];
+        b = nodes.filter(function (n) { return n.title === p.dataset.to; })[0];
+      }
       if (!a || !b) return;
       a.out.push({ to: b, label: labels[p.id] || '', color: p.getAttribute('stroke') || a.color });
     });
@@ -117,6 +122,8 @@
 
     var seed = svg.querySelector('.fx-chip-seed text');
     if (seed) html += '<div class="fxm-seed">\u21BA ' + esc(seed.textContent.trim()) + '</div>';
+    var gov = svg.querySelector('.fx-gov text');
+    if (gov) html += '<div class="fxm-gov">' + esc(gov.textContent.replace(/\s+/g, ' ').trim()) + '</div>';
 
     var box = document.createElement('div');
     box.className = 'fxm';
