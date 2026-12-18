@@ -86,35 +86,53 @@
 #t-last-updated{font-size:11.5px;color:var(--trv-ink3)}
 
 /* TVL ------------------------------------------------------------------ */
-.trv-tvl{display:flex;flex-wrap:wrap;gap:24px;padding:24px;border-radius:22px;background:var(--trv-card);border:1px solid var(--trv-line);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
-.trv-tvl-main{flex:1 1 380px;min-width:0}
-.trv-tvl-fig{font-family:var(--dis,'Chakra Petch',sans-serif);font-size:clamp(44px,4.2vw,60px);font-weight:700;line-height:1;margin:12px 0 10px;
-  color:#fff;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-.trv-tvl-fig .trv-u{font-size:.34em;color:var(--trv-ink2)}
-.trv-tvl-sub{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--trv-ink2)}
+.trv-tvl{position:relative;overflow:hidden;display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px;padding:24px;border-radius:22px;
+  background:var(--trv-card);border:1px solid var(--trv-line);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.trv-tvl::before{content:"";position:absolute;width:520px;height:520px;left:-160px;top:-200px;pointer-events:none;
+  background:radial-gradient(circle,rgba(139,108,255,.20),transparent 62%)}
+.trv-tvl::after{content:"";position:absolute;width:460px;height:460px;right:-140px;bottom:-260px;pointer-events:none;
+  background:radial-gradient(circle,rgba(34,211,238,.12),transparent 62%)}
+.trv-tvl > *{position:relative;z-index:1}
+
+/* the ring: label on top, figure in the centre, usd + delta under */
+.trv-tvl-main{display:grid;grid-template-rows:auto 240px auto;justify-items:center;align-content:start;min-width:0}
+.trv-tvl-main .trv-lbl{grid-row:1;justify-self:start}
+.trv-ring{grid-row:2;grid-column:1;width:240px;height:240px;transform:rotate(-90deg);overflow:visible}
+.trv-ring-bg{fill:none;stroke:rgba(255,255,255,.05);stroke-width:16}
+.trv-ring-in{fill:rgba(4,6,18,.55);stroke:rgba(140,150,255,.12);stroke-width:1}
+.trv-arc{fill:none;stroke-width:16;stroke-linecap:butt;stroke:var(--s)}
+.trv-ring-glow .trv-arc{opacity:.55}
+.trv-ring.drawn .trv-ring-segs,.trv-ring.drawn .trv-ring-glow{animation:trv-spin-in 1.1s cubic-bezier(.2,.8,.2,1)}
+@keyframes trv-spin-in{from{opacity:0;transform:rotate(-40deg) scale(.92);transform-origin:100px 100px}to{opacity:1;transform:none;transform-origin:100px 100px}}
+.trv-tvl-fig{position:relative;z-index:2;grid-row:2;grid-column:1;align-self:center;display:flex;flex-direction:column;align-items:center;
+  font-family:var(--dis,'Chakra Petch',sans-serif);font-size:44px;font-weight:700;line-height:1;margin:0;color:#fff;
+  font-variant-numeric:tabular-nums;text-shadow:0 0 24px rgba(139,108,255,.45)}
+.trv-tvl-fig .trv-u{display:block;margin:8px 0 0;vertical-align:0;font-size:11px;letter-spacing:.3em;color:var(--trv-ink2)}
+.trv-tvl-sub{grid-row:3;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--trv-ink2)}
 #page-treasury #t-tvl-delta[style*="block"]{display:inline-flex !important;align-items:center;padding:4px 9px;border-radius:8px;
   font:700 12px/1 var(--dis,'Chakra Petch',sans-serif);background:var(--trv-well);border:1px solid var(--trv-line)}
 
-.trv-comp{margin-top:24px}
-.trv-comp-bar{display:flex;gap:3px;height:12px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.05)}
-.trv-comp-bar i{flex:0 0 0;min-width:0;transition:flex-grow .6s ease;background:var(--s)}
-.trv-comp-bar i:first-child{border-radius:99px 0 0 99px}
-.trv-comp-bar i:last-child{border-radius:0 99px 99px 0}
-.trv-comp-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;margin-top:14px}
-.trv-comp-legend a{display:grid;grid-template-columns:10px 1fr auto 44px;align-items:center;gap:10px;padding:8px 10px;margin:0 -10px;border-radius:10px;
-  text-decoration:none;color:var(--trv-ink2);font-size:13px;transition:background .15s}
-.trv-comp-legend a:hover{background:rgba(255,255,255,.04);color:var(--trv-ink)}
-.trv-comp-legend a i{width:10px;height:10px;border-radius:3px;background:var(--s)}
-.trv-comp-legend b{font-family:var(--dis,'Chakra Petch',sans-serif);font-weight:700;color:var(--trv-ink);font-variant-numeric:tabular-nums}
-.trv-comp-legend em{font-style:normal;text-align:right;font-size:12px;color:var(--trv-ink3);font-variant-numeric:tabular-nums}
+/* composition tiles under the ring and the chart */
+.trv-comp{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.trv-comp a{--p:0;position:relative;overflow:hidden;display:grid;grid-template-columns:1fr auto;grid-template-areas:"n e" "b b" "m m";
+  gap:6px 10px;padding:14px 16px 18px;border-radius:14px;text-decoration:none;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--s) 10%,transparent),rgba(4,6,18,.35));
+  border:1px solid color-mix(in srgb,var(--s) 22%,transparent);transition:transform .2s,border-color .2s}
+.trv-comp a:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--s) 55%,transparent)}
+.trv-comp a::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--s);box-shadow:0 0 14px var(--s)}
+.trv-ct-n{grid-area:n;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--trv-ink2)}
+.trv-comp em{grid-area:e;font-style:normal;font:700 12px/1 var(--dis,'Chakra Petch',sans-serif);color:var(--s);
+  padding:4px 7px;border-radius:7px;background:color-mix(in srgb,var(--s) 14%,transparent)}
+.trv-comp b{grid-area:b;font:700 22px/1.1 var(--dis,'Chakra Petch',sans-serif);color:#fff;font-variant-numeric:tabular-nums}
+.trv-comp small{grid-area:m;font-size:11.5px;color:var(--trv-ink3)}
+.trv-comp s{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--p) * 100%);min-width:3px;background:var(--s);opacity:.8;transition:width .6s ease}
 [data-k="wallets"]{--s:var(--trv-wallets)}
 [data-k="pools"]{--s:var(--trv-pools)}
 [data-k="house"]{--s:var(--trv-house)}
 [data-k="buyback"]{--s:var(--trv-buyback)}
 
 /* chart mounted by treasury-chart.js */
-#page-treasury .tvc{flex:1 1 380px !important;min-width:0 !important;margin:0 !important;padding:16px 18px 14px !important;
+#page-treasury .tvc{grid-column:2;min-width:0 !important;margin:0 !important;padding:16px 18px 14px !important;
   border-radius:16px !important;background:var(--trv-well) !important;border:1px solid var(--trv-line) !important;box-shadow:none !important;order:0}
 #page-treasury .tvc-title{font:600 10.5px/1 var(--ui,'Space Grotesk',sans-serif) !important;letter-spacing:.18em !important;color:var(--trv-ink3) !important}
 #page-treasury .tvc-ranges{display:inline-flex !important;gap:2px !important;padding:3px;border-radius:9px;background:rgba(255,255,255,.04)}
@@ -247,7 +265,6 @@
 @media (max-width:700px){
   .trv-head{flex-direction:column;align-items:flex-start;padding:22px 18px 18px;min-height:0}
   .trv-tvl{padding:18px}
-  .trv-comp-legend{grid-template-columns:1fr}
   .trv-stats,.trv-tco .trv-stats{grid-template-columns:1fr}
   .trv-sec-head{flex-wrap:wrap}
   .trv-sec-sum{width:100%;padding-left:46px;font-size:17px}
@@ -324,4 +341,25 @@
   .trv-head > .trv-head-meta{top:12px;right:12px}
   #t-last-updated{display:none}
   #page-treasury.trv > .trv-tvl{margin-top:-72px}
+}
+
+/* TVL chart in the page palette (treasury-chart.js colours it red/green by
+   direction; the 24h chip already says that) */
+#page-treasury .tvc-plot{background:repeating-linear-gradient(0deg,rgba(255,255,255,.045) 0 1px,transparent 1px 48px);border-radius:8px}
+#page-treasury .tvc-plot svg path[fill="none"]{stroke:#b39cff !important;stroke-width:1.6px !important;filter:drop-shadow(0 0 6px rgba(139,108,255,.8))}
+#page-treasury .tvc-plot svg stop:first-child{stop-color:#8b6cff !important;stop-opacity:.45 !important}
+#page-treasury .tvc-plot svg stop:last-child{stop-color:#22d3ee !important;stop-opacity:0 !important}
+#page-treasury .tvc-plot svg line{stroke:#b39cff !important}
+#page-treasury .tvc-dot{background:#c9b8ff !important;box-shadow:0 0 0 4px rgba(139,108,255,.25),0 0 14px #8b6cff}
+#page-treasury .tvc-plot svg{height:200px !important}
+
+@media (max-width:1100px){
+  .trv-tvl{grid-template-columns:1fr}
+  #page-treasury .tvc{grid-column:1}
+  .trv-comp{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:520px){
+  .trv-comp{grid-template-columns:1fr}
+  .trv-tvl-main{grid-template-rows:auto 220px auto}
+  .trv-ring{width:220px;height:220px}
 }
