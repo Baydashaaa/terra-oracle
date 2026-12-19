@@ -1956,13 +1956,28 @@ function setBetSide(side) {
 }
 
 
+// Сумма в целых LUNC: "10000", "10,000", "10 000". Раньше из строки просто
+// выкидывалось всё, кроме цифр, и "1000.5" превращалось в 10 005 LUNC -
+// в десять раз больше задуманного. Дробь или мусор теперь - NaN, не склейка.
+function parseWholeLunc(raw) {
+  const s = String(raw || '').replace(/[\s,_]/g, '');
+  if (!s) return 0;
+  return /^\d+$/.test(s) ? Number(s) : NaN;
+}
+window.parseWholeLunc = parseWholeLunc;
+
 function updateBetCalc() {
   const m = window._prophecyMarket;
   const box = document.getElementById('bet-calc');
   const btn = document.getElementById('bet-go');
   const raw = (document.getElementById('bet-amount') || {}).value || '';
-  const lunc = Number(String(raw).replace(/[^0-9]/g, ''));
+  const lunc = parseWholeLunc(raw);
   const side = betSide ? 'YES' : 'NO';
+  if (Number.isNaN(lunc)) {
+    if (btn && !btn.disabled) btn.textContent = 'Enter a whole LUNC amount';
+    if (box) box.innerHTML = '<div class="row muted"><span>Whole LUNC only, no decimals</span></div>';
+    return;
+  }
   // После всех обработчиков ввода: ползунок (markets-paywith) снимает выбор
   // процента позже oninput поля, и проверять нужно итоговое состояние.
   queueMicrotask(() => markBetChips(lunc));
@@ -2025,7 +2040,8 @@ async function submitBet() {
   const m = window._prophecyMarket;
   const btn = document.getElementById('bet-go');
   const raw = (document.getElementById('bet-amount') || {}).value || '';
-  const lunc = Number(String(raw).replace(/[^0-9]/g, ''));
+  const lunc = parseWholeLunc(raw);
+  if (Number.isNaN(lunc)) { mkToast('Enter a whole LUNC amount, without decimals.', 'info'); return; }
   if (!m || !lunc || !btn) return;
   if (!mkWallet()) { mkToast('Connect a wallet first.', 'info'); return; }
   const minB = prophecyCfg ? Number(prophecyCfg.min_bet) / 1e6 : 0;

@@ -387,7 +387,10 @@
       paintBet();
     });
     el.querySelector('.rd-amt input').addEventListener('input', (e) => {
-      amount = Number(String(e.target.value).replace(/[^0-9]/g, '')) || 0;
+      // Дробь ("1000.5") раньше склеивалась в 10 005; теперь сумма не принимается.
+      const v = typeof parseWholeLunc === 'function' ? parseWholeLunc(e.target.value)
+        : Number(String(e.target.value).replace(/[^0-9]/g, ''));
+      amount = Number.isNaN(v) ? 0 : v;
       el.querySelectorAll('.rd-chips button').forEach((x) => x.setAttribute('aria-pressed', 'false'));
       paintBet();
     });
