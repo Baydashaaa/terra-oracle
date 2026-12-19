@@ -511,7 +511,7 @@ async function loadStatsData() {
 
     const [qStats, chatStats, drawRepData, streakData, chain, marketRepData, roundsRepData] = await Promise.all([
       typeof fetchQuestionStats === 'function' ? fetchQuestionStats(wallet) : Promise.resolve({ myQuestions: [], myAnswers: [], totalUpvotes: 0 }),
-      typeof fetchChatStats     === 'function' ? fetchChatStats(wallet)     : Promise.resolve({ msgCount: 0 }),
+      typeof fetchChatCount     === 'function' ? fetchChatCount(wallet)     : Promise.resolve({ msgCount: 0 }),
       fetch(`${WORKER_URL_LOCAL}/rep/draw?wallet=${wallet}`).then(r => r.ok ? r.json() : { total: 0, history: [] }).catch(() => ({ total: 0, history: [] })),
       fetch(`${WORKER_URL_LOCAL}/streak?wallet=${wallet}`).then(r => r.ok ? r.json() : { multiplier: 1.0 }).catch(() => ({ multiplier: 1.0 })),
       typeof fetchOnChainScore === 'function' ? fetchOnChainScore(wallet).catch(() => null) : Promise.resolve(null),
@@ -1043,20 +1043,28 @@ function hexToRgbTriple(hex) {
 // ── fetchChatStats ─────────────────────────────────────────────
 // Fetches the total number of chat messages a wallet has sent.
 // Used by Your Stats (reputation:stats) to compute Chat REP (msgCount × 5).
-async function fetchChatStats(wallet) {
+// Было второе объявление fetchChatStats: этот файл грузится после profile.js
+// и молча подменял полную версию оттуда. Профиль ждал days/entriesEarned,
+// получал только msgCount - "Free Weekly entries" показывало undefined, а
+// разбивка по дням падала на Object.keys(undefined). Теперь у функций разные
+// имена: здесь - общий счёт из воркера, в profile.js - 7 дней из цепочки.
+async function fetchChatCount(wallet) {
   try {
     const WORKER_URL = typeof window.WORKER_URL !== 'undefined'
       ? window.WORKER_URL
       : 'https://terra-oracle-questions.vladislav-baydan.workers.dev';
     const res = await fetch(`${WORKER_URL}/chat/count?wallet=${wallet}`);
-    if (!res.ok) return { msgCount: 0 };
+    if (!res.ok) return { msgCount: 0, entriesEarned: 0 };
     const data = await res.json();
-    return { msgCount: data.msgCount || data.total || 0 };
+    const msgCount = data.msgCount || data.total || 0;
+    // Правило воркера: каждое 10-е сообщение - бесплатный Weekly-вход.
+    return { msgCount, entriesEarned: Math.floor(msgCount / 10) };
   } catch (e) {
-    console.warn('fetchChatStats failed:', e);
-    return { msgCount: 0 };
+    console.warn('fetchChatCount failed:', e);
+    return { msgCount: 0, entriesEarned: 0 };
   }
 }
+window.fetchChatCount = fetchChatCount;
 window.fetchChatStats = fetchChatStats;
 
 // ── "Recording on-chain" strip (Your stats) ─────────────────────────────────

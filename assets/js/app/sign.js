@@ -60,11 +60,14 @@ async function sendLuncDirect(fromAddr, toAddr, amountUluna, memo, chainId) {
   const accountNumber = parseInt(acct.account_number || '0');
   const sequence      = parseInt(acct.sequence || '0');
 
-  // Fee = gas + 0.5% tax
-  const gasLimit = 300000;
-  const gasFee   = Math.ceil(gasLimit * 28.325);
-  const taxFee   = Math.ceil(amountUluna * 0.005);
-  const totalFee = gasFee + taxFee;
+  // Комиссия = только газ. Burn tax (сейчас 1.5%) сеть удерживает из самого
+  // перевода: проверено на сообщении чата 22.11 - казна получила 4 925 из
+  // 5 000, а прибавка "0.5% налога" к комиссии (25 LUNC) уходила валидаторам
+  // сверх газа. Газ: сообщение тратило ~282 000 при лимите 300 000 - запас
+  // был 6%, длинный memo уже не помещался. 400 000 - с запасом и всё равно
+  // дешевле прежней комиссии (11.3 LUNC против 33.5).
+  const gasLimit = 400000;
+  const totalFee = Math.ceil(gasLimit * 28.325);
 
   // Protobuf helpers
   function encodeVarint(n) { n=Number(n); const b=[]; while(n>127){b.push((n&0x7f)|0x80);n=Math.floor(n/128);}b.push(n&0x7f);return new Uint8Array(b); }

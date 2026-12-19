@@ -979,7 +979,9 @@ function renderProfilePage() {
   // Load question stats from worker + chat stats from chain + streak + draw REP in parallel
   Promise.all([
     fetchQuestionStats(address).catch(() => ({ myQuestions: [], myAnswers: [], totalUpvotes: 0, answerUpvotes: 0, topAnswers: 0, allQuestions: [] })),
-    fetchChatStats(address).catch(() => ({ msgCount: 0, entriesEarned: 0, todayMsgs: 0, todayEntries: 0, days: {}, qaCount: 0 })),
+    // Общий счёт из воркера: прогресс к бесплатной entry и REP считаются от
+    // всех сообщений, а не от последних 7 дней (fetchChatStats ниже).
+    (typeof fetchChatCount === 'function' ? fetchChatCount(address) : fetchChatStats(address)).catch(() => ({ msgCount: 0, entriesEarned: 0, todayMsgs: 0, todayEntries: 0, days: {}, qaCount: 0 })),
     fetchStreakData(address).catch(() => null),
     fetchDrawRep(address).catch(() => null),
     fetchOnChainScore(address).catch(() => null),
