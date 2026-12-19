@@ -44,7 +44,8 @@
     var n = names()[addr];
     return n ? n + ' <code>' + short(addr) + '</code>' : '<code>' + esc(addr) + '</code>';
   }
-  function short(a) { a = String(a || ''); return a.length > 20 ? a.slice(0, 10) + '...' + a.slice(-6) : esc(a); }
+  // Экранируется и длинная строка: адрес в предложении пишет его автор.
+  function short(a) { a = String(a || ''); return esc(a.length > 20 ? a.slice(0, 10) + '...' + a.slice(-6) : a); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
