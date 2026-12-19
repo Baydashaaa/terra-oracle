@@ -12,15 +12,37 @@ function getActiveProvider() {
   if (window._activeWalletProvider) return window._activeWalletProvider;
   try { return localStorage.getItem('wallet_provider') || 'keplr'; } catch(e) { return 'keplr'; }
 }
+// Подключения без подписанта на этой странице: адрес, введённый руками
+// (luncdash), и сессия по QR (WalletConnect). Подписи через WalletConnect
+// здесь не реализованы, поэтому такой кошелёк - только для просмотра. Раньше
+// QR-подключение оставляло прежнего провайдера, и подпись уходила в Keplr
+// с другим аккаунтом, чем показан на сайте.
+const VIEW_ONLY_PROVIDERS = ['luncdash', 'walletconnect'];
+function isViewOnlyProvider() { return VIEW_ONLY_PROVIDERS.indexOf(getActiveProvider()) >= 0; }
+window.isViewOnlyProvider = isViewOnlyProvider;
 function getActiveKeplr() {
   const p = getActiveProvider();
-  if (p === 'luncdash') return null; // view-only: address entered manually, no signer available
+  if (VIEW_ONLY_PROVIDERS.indexOf(p) >= 0) return null; // view-only: no signer on this page
   if (p === 'frontier') return window.frontier || null; // Frontier browser extension (Delfos Hub)
   if (p === 'galaxy') { const g = window.galaxyStation; if (g) return g.keplr || g; }
   if (p === 'station') { const s = window.station || window.galaxyStation; if (s) return s.keplr || s; }
   return window.keplr;
 }
-const VIEW_ONLY_MSG = 'This wallet was connected by address only (view-only). To sign transactions, connect via Keplr, Galaxy Station or Terra Station.';
+const VIEW_ONLY_MSG = 'This wallet is connected for viewing only (by address or QR). To sign, connect the Frontier, Keplr, Galaxy Station or Terra Station extension, or open this site in your wallet\u2019s built-in browser.';
+
+// Кошелёк мог переключиться на другой аккаунт без события: keplr_keystorechange
+// шлёт только Keplr, а Frontier, Galaxy и Station - нет. Тогда на сайте один
+// адрес, а подписал бы другой. Перед каждой подписью сверяем и, если адрес
+// сменился, переводим сайт на него и просим повторить действие.
+function ensureSameAccount(actual) {
+  let shown = null;
+  try { shown = connectedAddress; } catch (e) {}
+  if (!shown || !actual || actual === shown) return;
+  if (typeof setWalletConnected === 'function') setWalletConnected(actual);
+  throw new Error('Your wallet switched to ' + actual.slice(0, 10) + '...' + actual.slice(-4)
+    + '. The site now shows this account - repeat the action if it is the one you want.');
+}
+window.ensureSameAccount = ensureSameAccount;
 async function enableActive(chainId) {
   const k = getActiveKeplr();
   if (k && typeof k.enable === 'function') { try { await k.enable(chainId); } catch(e) {} }
@@ -56,9 +78,13 @@ async function sendLuncDirect(fromAddr, toAddr, amountUluna, memo, chainId) {
   const anyMsg = concat(encodeField(1,2,enc.encode('/cosmos.bank.v1beta1.MsgSend')), encodeField(2,2,msgSP));
   const txBodyP = concat(encodeField(1,2,anyMsg), encodeField(2,2,enc.encode(memo)));
 
-  // Get pubkey from Keplr
-  const directSigner = getActiveKeplr().getOfflineSigner(CHAIN);
+  // Get pubkey from the wallet
+  const k = getActiveKeplr();
+  if (!k) throw new Error(VIEW_ONLY_MSG);
+  const directSigner = k.getOfflineSigner(CHAIN);
   const accounts = await directSigner.getAccounts();
+  ensureSameAccount(accounts[0].address);
+  if (accounts[0].address !== fromAddr) throw new Error('Wallet account does not match the sender address.');
   const pubkeyB   = accounts[0].pubkey;
   const pubkeyAny = concat(
     encodeField(1,2,enc.encode('/cosmos.crypto.secp256k1.PubKey')),
@@ -112,105 +138,6 @@ async function sendLuncDirect(fromAddr, toAddr, amountUluna, memo, chainId) {
   if (code !== 0) throw new Error('TX failed: ' + (data?.tx_response?.raw_log || JSON.stringify(data)));
 
   // Poll for confirmation - max 5 × 4s
-  for (let i = 0; i < 5; i++) {
-    await new Promise(r => setTimeout(r, 4000));
-    try {
-      const chk = await fetch(`${LCD}/cosmos/tx/v1beta1/txs/${txHash}`);
-      if (chk.ok) {
-        const chkData = await chk.json();
-        if (chkData?.tx_response?.txhash) {
-          if ((chkData.tx_response.code ?? 0) !== 0) throw new Error('TX failed on-chain: ' + chkData.tx_response.raw_log);
-          return txHash;
-        }
-      }
-    } catch(e) { if (e.message?.includes('TX failed')) throw e; }
-  }
-
-  if (code !== 0) throw new Error('TX failed: ' + (data?.tx_response?.raw_log || JSON.stringify(data)));
-  return txHash;
-}
-
-// ─── FIX 1: Ask - исправлена fee (200,000 LUNC payment) ──────
-// ─── Send two MsgSend in one TX (one signature) ───────────────
-async function sendTwoMsgsDirect(fromAddr, to1, amount1, to2, amount2, memo, chainId) {
-  const LCD   = 'https://terra-classic-lcd.publicnode.com';
-  const CHAIN = chainId || 'columbus-5';
-
-  const accRes  = await fetch(`${LCD}/cosmos/auth/v1beta1/accounts/${fromAddr}`);
-  const accData = await accRes.json();
-  const acct    = accData?.account || {};
-  const accountNumber = parseInt(acct.account_number || '0');
-  const sequence      = parseInt(acct.sequence || '0');
-
-  const totalAmount = amount1 + amount2;
-  // Gas scales with memo length (WritePerByte). 400k was too tight - long
-  // questions hit out-of-gas at ~403k. 600k gives comfortable headroom.
-  const gasLimit = 600000;
-  const gasFee   = Math.ceil(gasLimit * 28.325);
-  const taxFee   = Math.ceil(totalAmount * 0.005);
-  const totalFee = gasFee + taxFee;
-
-  function encodeVarint(n) { n=Number(n); const b=[]; while(n>127){b.push((n&0x7f)|0x80);n=Math.floor(n/128);}b.push(n&0x7f);return new Uint8Array(b); }
-  function encodeField(f,w,d){const t=encodeVarint((f<<3)|w);if(w===2){const l=encodeVarint(d.length);const o=new Uint8Array(t.length+l.length+d.length);o.set(t);o.set(l,t.length);o.set(d,t.length+l.length);return o;}return t;}
-  function concat(...a){const tot=a.reduce((s,x)=>s+x.length,0);const o=new Uint8Array(tot);let off=0;for(const x of a){o.set(x,off);off+=x.length;}return o;}
-  const enc = new TextEncoder();
-
-  function buildMsgSend(from, to, amount) {
-    const coinP = concat(encodeField(1,2,enc.encode('uluna')), encodeField(2,2,enc.encode(String(amount))));
-    const msgSP = concat(encodeField(1,2,enc.encode(from)), encodeField(2,2,enc.encode(to)), encodeField(3,2,coinP));
-    return concat(encodeField(1,2,enc.encode('/cosmos.bank.v1beta1.MsgSend')), encodeField(2,2,msgSP));
-  }
-
-  const anyMsg1 = buildMsgSend(fromAddr, to1, amount1);
-  const anyMsg2 = buildMsgSend(fromAddr, to2, amount2);
-  const txBodyP = concat(encodeField(1,2,anyMsg1), encodeField(1,2,anyMsg2), encodeField(2,2,enc.encode(memo)));
-
-  const directSigner = getActiveKeplr().getOfflineSigner(CHAIN);
-  const accounts = await directSigner.getAccounts();
-  const pubkeyB  = accounts[0].pubkey;
-  const pubkeyAny = concat(
-    encodeField(1,2,enc.encode('/cosmos.crypto.secp256k1.PubKey')),
-    encodeField(2,2,encodeField(1,2,pubkeyB))
-  );
-  const modeInfoP = encodeField(1,2,concat(encodeVarint((1<<3)|0), encodeVarint(1)));
-  const signerP   = concat(
-    encodeField(1,2,pubkeyAny),
-    encodeField(2,2,modeInfoP),
-    encodeVarint((3<<3)|0), encodeVarint(sequence)
-  );
-  const feeCoinP  = concat(encodeField(1,2,enc.encode('uluna')), encodeField(2,2,enc.encode(String(totalFee))));
-  const feeP      = concat(encodeField(1,2,feeCoinP), encodeVarint((2<<3)|0), encodeVarint(gasLimit));
-  const authInfoP = concat(encodeField(1,2,signerP), encodeField(2,2,feeP));
-
-  const { signed, signature } = await directSigner.signDirect(fromAddr, {
-    bodyBytes:     txBodyP,
-    authInfoBytes: authInfoP,
-    chainId:       CHAIN,
-    accountNumber: BigInt(accountNumber),
-  });
-
-  const finalBody     = signed.bodyBytes     || txBodyP;
-  const finalAuthInfo = signed.authInfoBytes || authInfoP;
-  const sigB          = Uint8Array.from(atob(signature.signature), c=>c.charCodeAt(0));
-  const txRawP        = concat(encodeField(1,2,finalBody), encodeField(2,2,finalAuthInfo), encodeField(3,2,sigB));
-
-  let txBase64 = '';
-  const chunkSize = 8192;
-  for (let i = 0; i < txRawP.length; i += chunkSize) {
-    txBase64 += String.fromCharCode(...txRawP.subarray(i, i + chunkSize));
-  }
-  txBase64 = btoa(txBase64);
-
-  const res  = await fetch(`${LCD}/cosmos/tx/v1beta1/txs`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tx_bytes: txBase64, mode: 'BROADCAST_MODE_SYNC' }),
-  });
-  const data   = await res.json();
-  const txHash = data?.tx_response?.txhash || data?.txhash;
-  const code   = data?.tx_response?.code ?? data?.code ?? 0;
-  if (code !== 0) throw new Error('TX failed: ' + (data?.tx_response?.raw_log || JSON.stringify(data)));
-
   for (let i = 0; i < 5; i++) {
     await new Promise(r => setTimeout(r, 4000));
     try {
@@ -386,7 +313,7 @@ async function autoPayAndUnlock() {
   if (!connectedAddress) { alert('Connect wallet first!'); return; }
   const btn = document.getElementById('verify-btn');
   if (!getActiveKeplr()) {
-    alert(getActiveProvider() === 'luncdash' ? VIEW_ONLY_MSG : 'Wallet extension not found. Please reconnect your wallet.');
+    alert(isViewOnlyProvider() ? VIEW_ONLY_MSG : 'Wallet extension not found. Please reconnect your wallet.');
     return;
   }
   // Before opening the wallet, check whether this address already paid and
@@ -410,6 +337,7 @@ async function autoPayAndUnlock() {
     await enableActive('columbus-5');
     const accounts = await getActiveKeplr().getOfflineSigner('columbus-5').getAccounts();
     const sender = accounts[0].address;
+    ensureSameAccount(sender);
 
     // ── Discount = HIGHER of RANK discount / STREAK discount (per docs, not summed). ──
     // Rank uses effective REP (base × streak multiplier), same as profile page.
@@ -446,8 +374,23 @@ async function autoPayAndUnlock() {
       { paid_action: { action: actionKey, ref_id: questionRef } },
       funds,
       `Terra Oracle Q&A ${tier.label} - ${questionRef}`,
-      'columbus-5'
+      'columbus-5',
+      // Без своего лимита брался общий 1 800 000 газа (~51 LUNC комиссии,
+      // неизрасходованный газ не возвращается). Вызовы этого контракта
+      // тратят 135-270 тысяч; 500 000 - с запасом на два перевода внутри.
+      // Уточнить по первой реальной оплате (gas_used в транзакции).
+      500000
     );
+
+    // Ответ узла значит только "принято в мемпул": контракт ещё не
+    // выполнялся и может отказать (например, сумма ниже цены). Ждём блок,
+    // как в Markets (MKT-07), и только потом говорим "оплачено".
+    btn.textContent = '⏳ Waiting for the block...';
+    let conf = { status: 'pending' };
+    try { conf = await window.waitForTx(txHash, 'columbus-5'); } catch (e) {}
+    if (conf.status === 'failed') {
+      throw new Error('Payment was rejected on-chain' + (conf.log ? ': ' + conf.log : '') + '. Nothing was charged except the network fee.');
+    }
 
     // Store tx hash for question record
     document.getElementById('verified-tx-hidden').value = txHash;
@@ -455,7 +398,13 @@ async function autoPayAndUnlock() {
     savePaidQuestion(txHash, sender, questionRef);
 
     const luncPaid = totalLunc.toLocaleString();
-    showTxStatus('success', `✅ Payment confirmed! ${luncPaid} LUNC sent${discountLabel}. Form unlocked.`);
+    if (conf.status === 'confirmed') {
+      showTxStatus('success', `✅ Payment confirmed! ${luncPaid} LUNC sent${discountLabel}. Form unlocked.`);
+    } else {
+      // Блок не дождались за минуту. Хеш сохранён: воркер проверит оплату при
+      // отправке вопроса, а /questions/unused-payment найдёт её и позже.
+      showTxStatus('success', `⏳ Payment sent (${luncPaid} LUNC${discountLabel}), the network has not confirmed it yet. Form unlocked - the payment is checked again when you submit.`);
+    }
     setTimeout(() => {
       document.getElementById('tx-section').style.display = 'none';
       document.getElementById('keplr-connected').style.display = 'none';
@@ -466,55 +415,6 @@ async function autoPayAndUnlock() {
     repriceAsk();
     showTxStatus('error', '❌ ' + (e.message || 'Transaction cancelled.'));
   }
-}
-
-async function verifyTX() {
-  const txHash = document.getElementById('tx-input').value.trim();
-  const btn = document.getElementById('verify-btn');
-  if (!txHash) { alert('Please enter a TX hash'); return; }
-  btn.textContent = 'Checking...'; btn.disabled = true;
-  document.getElementById('tx-status').style.display = 'none';
-  let txData = null;
-  try {
-    const res = await fetch(`https://terra-classic-lcd.publicnode.com/cosmos/tx/v1beta1/txs/${txHash}`);
-    if (res.ok) { txData = await res.json(); }
-  } catch(e) {}
-  btn.textContent = 'Verify'; btn.disabled = false;
-  if (!txData || txData.error) { showTxStatus('error', '❌ Transaction not found. Check the hash and try again.'); return; }
-  if (txData.code && txData.code !== 0) { showTxStatus('error', '❌ Transaction failed on-chain.'); return; }
-  const msgs = txData.tx?.value?.msg || txData.tx?.body?.messages || [];
-  let valid = false, foundAmount = 0;
-  for (const msg of msgs) {
-    const type = msg.type || msg['@type'] || '';
-    const val = msg.value || msg;
-    if (type.includes('MsgSend') || type.includes('bank')) {
-      const toAddr = val.to_address || val.toAddress;
-      const coins = val.amount || [];
-      const lunc = Array.isArray(coins) ? coins.find(c => c.denom === 'uluna') : (coins.denom === 'uluna' ? coins : null);
-      // Accept payment to Treasury OR Weekly Pool (split payment - either tx is valid proof)
-      // Старый адрес пула тоже принимаем: в момент перехода у кого-то
-      // могла остаться открытой прежняя версия страницы.
-      if ((toAddr === TREASURY_WALLET || toAddr === WEEKLY_DRAW_WALLET ||
-           toAddr === (typeof WEEKLY_DRAW_WALLET_LEGACY !== 'undefined' ? WEEKLY_DRAW_WALLET_LEGACY : '') ||
-           toAddr === PROTOCOL_WALLET) && lunc) {
-        foundAmount += parseInt(lunc.amount);
-      }
-    }
-  }
-  // Loosest tariff floor: Basic pays 25,000 to the pool + a discounted Treasury
-  // leg. This is only a UX pre-check - the Worker re-verifies the exact pool leg
-  // on-chain and is the authority on which tariff (and how many entries) applies.
-  const MIN_ACCEPTED = 25000 * 1e6;
-  if (foundAmount < MIN_ACCEPTED) { showTxStatus('error', `❌ Invalid payment. Expected 25,000+ LUNC to Oracle wallets. Found: ${(foundAmount/1000000).toLocaleString()} LUNC.`); return; }
-  valid = true;
-  document.getElementById('verified-tx-hidden').value = txHash;
-  savePaidQuestion(txHash, document.getElementById('verified-wallet-hidden')?.value || '');
-  showTxStatus('success', `✅ Payment verified! ${(foundAmount/1000000).toLocaleString()} LUNC confirmed. Form unlocked.`);
-  setTimeout(() => {
-    document.getElementById('tx-section').style.display = 'none';
-    document.getElementById('keplr-connected').style.display = 'none';
-    document.getElementById('ask-form').style.display = 'block';
-  }, 1200);
 }
 
 function showTxStatus(type, msg) {

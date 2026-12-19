@@ -124,6 +124,10 @@ function _renderQRSafe(text) {
 }
 
 function _onWCConnected(address, walletType) {
+  // Подписей через WalletConnect на этой странице нет: помечаем подключение
+  // как просмотр. Без этого оставался прежний провайдер (часто Keplr), и
+  // оплата уходила с аккаунта расширения, а не с адреса из QR.
+  if (typeof setActiveProvider === 'function') setActiveProvider('walletconnect');
   if (typeof window.setWalletConnected === 'function') window.setWalletConnected(address);
   if (typeof window.updateMobileWalletUI === 'function') window.updateMobileWalletUI(address);
   try { localStorage.setItem('wallet_session', JSON.stringify({ address, type: walletType, expires: Date.now() + 7*24*60*60*1000 })); } catch(e) {}

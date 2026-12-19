@@ -41,7 +41,7 @@ window.sendChatMessage = async function() {
   const btn = document.getElementById('chat-page-send-btn');
   if (!text) { alert('Write a message first!'); return; }
   if (!globalWalletAddress) { alert('Connect your wallet first!'); return; }
-  if (!getActiveKeplr()) { alert(getActiveProvider() === 'luncdash' ? VIEW_ONLY_MSG : 'Wallet not found. Please connect a wallet.'); return; }
+  if (!getActiveKeplr()) { alert(isViewOnlyProvider() ? VIEW_ONLY_MSG : 'Wallet not found. Please connect a wallet.'); return; }
   // The button is an icon: writing text into it ("Send Message →") replaced
   // the arrow and the text spilled over the input. Only toggle a busy state.
   if (!btn._icon) btn._icon = btn.innerHTML;

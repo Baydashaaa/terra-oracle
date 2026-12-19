@@ -355,7 +355,7 @@
 
   // hooks: plain LUNC payments (app/sign.js) - success when sent, error on reject
   window.addEventListener('load', () => {
-    ['sendLuncDirect', 'sendTwoMsgsDirect'].forEach(name => {
+    ['sendLuncDirect'].forEach(name => {
       const fn = window[name];
       if (typeof fn !== 'function' || fn._osWrapped) return;
       const w = function () {

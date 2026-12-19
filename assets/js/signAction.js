@@ -14,13 +14,14 @@ async function signAction(action, refId, content) {
   const k = (typeof getActiveKeplr === 'function') ? getActiveKeplr() : window.keplr;
 
   if (!k || typeof k.signArbitrary !== 'function') {
-    throw new Error(provider === 'luncdash'
-      ? 'View-only mode cannot sign. Connect Keplr or Galaxy Station to take part.'
+    throw new Error((provider === 'luncdash' || provider === 'walletconnect')
+      ? 'View-only mode cannot sign. Connect a wallet extension (Frontier, Keplr, Galaxy Station) to take part.'
       : 'This wallet cannot sign messages. Try Keplr or Galaxy Station.');
   }
 
   const [account] = await k.getOfflineSigner('columbus-5').getAccounts();
   const wallet = account.address;
+  if (typeof ensureSameAccount === 'function') ensureSameAccount(wallet);
   const ts = Date.now();
 
   // Must match actionMessage() in the Worker byte for byte.
@@ -79,6 +80,7 @@ async function voteSession() {
   }
   const [account] = await k.getOfflineSigner('columbus-5').getAccounts();
   const wallet = account.address;
+  if (typeof ensureSameAccount === 'function') ensureSameAccount(wallet);
 
   // Re-use while it has real time left; renewing a minute before expiry avoids
   // a request failing between the check and the server reading it.

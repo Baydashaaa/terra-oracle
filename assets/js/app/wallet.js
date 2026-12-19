@@ -124,7 +124,7 @@ window.connectWallet = async function(type) {
       document.getElementById('wallet-btn-label').textContent = 'Connect';
       alert('Connection failed: ' + (e.message || e));
     }
-  } else if (type === 'galaxy' || type === 'galaxy-mobile') {
+  } else if (type === 'galaxy') {
     const galaxy = window.galaxyStation || window.station;
     if (!galaxy) {
       if (confirm('Galaxy Station not found. Install Galaxy Station?')) window.open('https://station.hexxagon.io/', '_blank');
@@ -144,7 +144,7 @@ window.connectWallet = async function(type) {
       document.getElementById('wallet-btn-label').textContent = 'Connect';
       alert('Galaxy Station connection failed: ' + (e.message || e));
     }
-  } else if (type === 'station' || type === 'station-mobile') {
+  } else if (type === 'station') {
     // Terra Station - uses window.station (same API as Galaxy Station)
     const stationWallet = window.station;
     if (!stationWallet) {
@@ -173,9 +173,6 @@ window.connectWallet = async function(type) {
     } else if (addr !== null) {
       alert('Invalid Terra Classic address.');
     }
-  } else if (type === 'keplr-mobile') {
-    if (typeof openWalletQRModal === 'function') { openWalletQRModal('keplr-mobile'); return; }
-    alert('Keplr Mobile: use the QR option in the wallet menu, or connect via Keplr Extension.');
   }
 }
 
@@ -217,24 +214,9 @@ function setWalletConnected(address) {
   if (verifiedWallet) verifiedWallet.value    = address;
   if (keplrDisc)      keplrDisc.style.display = 'none';
   if (keplrConn)      keplrConn.style.display = 'block';
-  if (address !== ADMIN_WALLET) {
-    const txSection = document.getElementById('tx-section');
-    if (txSection) txSection.style.display = 'block';
-  } else {
-    // Админского обхода оплаты больше нет: форма открывается после оплаты
-    // для всех, включая админа.
-    const txSection = document.getElementById('tx-section');
-    if (txSection) txSection.style.display = 'block';
-  }
-
-  if (window.keplrChatAddress !== undefined) {
-    keplrChatAddress = address;
-    const addrShort = address.slice(0,8) + '...' + address.slice(-4);
-    document.getElementById('keplr-chat-addr').textContent = addrShort;
-    document.getElementById('keplr-verified-bar').style.display = 'flex';
-    document.getElementById('mode-keplr').textContent = '🔑 ' + addrShort;
-    setMode('keplr');
-  }
+  // Форма оплаты открыта для всех, включая админа: обхода оплаты нет.
+  const txSection = document.getElementById('tx-section');
+  if (txSection) txSection.style.display = 'block';
   // Обновляем My Bag при подключении кошелька
   renderOracleBag();
 

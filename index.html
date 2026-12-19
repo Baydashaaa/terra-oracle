@@ -100,7 +100,7 @@
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="shortcut icon" type="image/png" href="logo.png">
   <link rel="apple-touch-icon" href="logo.png">
-  <script src="assets/js/oracle-terms.js?v=1fb53a9e06"></script>
+  <script src="assets/js/oracle-terms.js?v=6898bcbd3e"></script>
 </head>
 <body style="min-height:100vh;display:flex;flex-direction:column;">
 <script src="assets/js/page/anti-fouc.js?v=a6cebe4d38"></script>
@@ -582,7 +582,6 @@
    </div>
 
    <div class="ask-pay">
-    <input type="text" id="tx-input" style="display:none;" placeholder="Paste your transaction hash...">
     <button class="ask-go" onclick="autoPayAndUnlock()" id="verify-btn">Pay 50,000 LUNC &amp; Unlock &rarr;</button>
    </div>
    <div id="tx-status" style="display:none;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:12px;line-height:1.6;"></div>
@@ -925,7 +924,7 @@
    <button class="vote-tab"        aria-selected="false" onclick="filterVotes('special')">Special</button>
   </div>
   <div style="font-size:11px;color:var(--muted);" id="vote-wallet-status">
- <button class="btn btn-primary" style="padding:8px 16px;font-size:10px;" onclick="connectWallet('keplr-ext')">🔑 Connect to Vote</button>
+ <button class="btn btn-primary" style="padding:8px 16px;font-size:10px;" onclick="openBagWalletPicker()">🔑 Connect to Vote</button>
  </div>
   <!-- Create proposal: платное создание за TCO, механики ещё нет. -->
   <button class="btn-create" disabled title="Coming soon">Create proposal</button>
@@ -1885,7 +1884,7 @@
   <script src="assets/js/page/treasury-v3.js?v=9cce340148" defer></script>
   <script src="assets/js/page/treasury-ring.js?v=fc26bd2d9c" defer></script>
   <script src="assets/js/page/home-live.js?v=e666bb9038" defer></script>
-  <script src="assets/js/signAction.js?v=b5b226fdd5"></script>
+  <script src="assets/js/signAction.js?v=c539a8cc0b"></script>
   <!-- Клиент контракта Oracle Mask: источник списка NFT вместо nft.lunc.tools -->
   <script src="assets/js/oracle-nft-client.js?v=f57710262f"></script>
   <!-- app.js разрезан на части 28 авг 2026. ПОРЯДОК МЕНЯТЬ НЕЛЬЗЯ:
@@ -1899,32 +1898,32 @@
   <script src="assets/js/app/core.js?v=3c81ede9d0"></script>
   <script src="assets/js/app/nav.js?v=7a04b2abe8"></script>
   <script src="assets/js/app/board.js?v=8bafb8e106"></script>
-  <script src="assets/js/app/ask.js?v=42a8004129"></script>
-  <script src="assets/js/app/sign.js?v=7954b4ad82"></script>
-  <script src="assets/js/app/wallet.js?v=30a4210e08"></script>
+  <script src="assets/js/app/ask.js?v=c9fa07d044"></script>
+  <script src="assets/js/app/sign.js?v=061681c399"></script>
+  <script src="assets/js/app/wallet.js?v=072eb9ad16"></script>
   <script src="assets/js/app/wallet-balances.js?v=3bed06d31b"></script>
-  <script src="assets/js/app/chat.js?v=69db1dfde7"></script>
+  <script src="assets/js/app/chat.js?v=9850d0992c"></script>
   <script src="assets/js/app/vote.js?v=27dc94d415"></script>
-  <script src="assets/js/contract-exec.js?v=4c12755585"></script>
+  <script src="assets/js/contract-exec.js?v=372e08461b"></script>
   <script src="assets/js/app/markets.js?v=b9a4c1feaf"></script>
   <script src="assets/js/app/markets-create.js?v=990b95ce22"></script>
   <script src="assets/js/app/markets-catalog.js?v=5300c24ef1"></script>
   <script src="assets/js/app/markets-court.js?v=698c05361d"></script>
   <script src="assets/js/app/multisig.js?v=d506e35f10"></script>
-  <script src="assets/js/oracle-motion.js?v=dc0a5e69bc"></script>
+  <script src="assets/js/oracle-motion.js?v=4ce4f25347"></script>
   <script src="assets/js/app/markets-activity.js?v=00b54dbfec"></script>
   <script src="assets/js/app/markets-live.js?v=d3e60f59d0"></script>
   <script src="assets/js/app/markets-paywith.js?v=18db5fb80b"></script>
   <script src="assets/js/app/rounds.js?v=56a678ea2e"></script>
   <script src="assets/js/app/hooks.js?v=964ff0ca9b"></script>
   <script src="assets/js/profile.js?v=15f981c7bd"></script>
-  <script src="assets/js/reputation.js?v=lb20261218"></script>
+  <script src="assets/js/reputation.js?v=c5e3383d09"></script>
 <script src="assets/js/page/mobile-nav.js?v=bd44329740"></script>
 
 
 <script src="assets/js/page/starfield.js?v=fc26702a04"></script>
 
-<script src="assets/js/page/parallax.js?v=9a8d4ad993"></script>
+<script src="assets/js/page/parallax.js?v=7933ebcdfe"></script>
 
 
 
@@ -1989,7 +1988,7 @@
   </div>
 </div>
 
-<script src="assets/js/page/wallet-qr.js?v=998d023240"></script>
+<script src="assets/js/page/wallet-qr.js?v=7e2f916ec8"></script>
 
 <!-- MOBILE WALLET MODAL -->
 <div id="mobile-wallet-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,0.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);align-items:flex-end;justify-content:center;">
@@ -2076,9 +2075,9 @@
 
 <script src="assets/js/page/gov-shell.js?v=290ecff82a"></script>
 <script src="assets/js/page/about-shell.js?v=b6531c98fa"></script>
-<script src="assets/js/page/about-fx.js?v=55a711c787"></script>
+<script src="assets/js/page/about-fx.js?v=c04f4bcb95"></script>
 <script src="assets/js/page/home-shell.js?v=8fe9b3ef48"></script>
-<script src="assets/js/page/ask-shell.js?v=def0279d4b"></script>
+<script src="assets/js/page/ask-shell.js?v=fd0ebd71f4"></script>
 <script src="assets/js/page/side-leaderboard.js?v=4360eca5b2"></script>
 <script src="assets/js/page/side-reputation.js?v=b310c763bf"></script>
 <script src="assets/js/page/mobile-more.js?v=1b455e8270"></script>
@@ -2092,7 +2091,7 @@
 <script src="assets/js/page/mod-live.js?v=b3cabbe397"></script>
 <script src="assets/js/page/mobile-layout.js?v=d6747ad431"></script>
 <script src="assets/js/page/nft-view.js?v=5b95cc372b"></script>
-<script src="assets/js/page/fx-mobile.js?v=64c1ff2e6e"></script>
+<script src="assets/js/page/fx-mobile.js?v=082b896715"></script>
 <script src="assets/js/page/side-draw.js?v=5107cd862c"></script>
 <script src="assets/js/page/draw-tabs.js?v=54691b15b5"></script>
 <script src="assets/js/page/draw-frame.js?v=0c92c84236"></script>
@@ -2131,6 +2130,6 @@
   </div>
 </div>
 
-<script src="assets/js/oracle-sound.js?v=89f06f40d0" defer></script>
+<script src="assets/js/oracle-sound.js?v=48be3482fa" defer></script>
 </body>
 </html>

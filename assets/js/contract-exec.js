@@ -142,7 +142,10 @@
     var _isWC = (typeof _isWCProvider === 'function')
       ? _isWCProvider(typeof walletProvider !== 'undefined' ? walletProvider : null)
       : false;
-    if (!_keplr && !_isWC) throw new Error('No wallet connected.');
+    if (!_keplr && !_isWC) {
+      throw new Error((typeof isViewOnlyProvider === 'function' && isViewOnlyProvider() && typeof VIEW_ONLY_MSG !== 'undefined')
+        ? VIEW_ONLY_MSG : 'No wallet connected.');
+    }
 
     // `contract` может быть списком { contract, msg, funds } - тогда это одна
     // транзакция из нескольких сообщений, выполняемых по порядку и целиком:
@@ -186,6 +189,13 @@
         await _keplr.enable(chainId);
       }
       var key = await _keplr.getKey(chainId);
+      // Кошелёк мог переключить аккаунт без события: тогда подпись была бы
+      // от другого адреса, чем fromAddr, и узел её отверг бы - или, хуже,
+      // сайт показал бы один адрес, а платил другой.
+      if (key && key.bech32Address && key.bech32Address !== fromAddr) {
+        if (typeof ensureSameAccount === 'function') ensureSameAccount(key.bech32Address);
+        throw new Error('Wallet account changed. Reconnect and try again.');
+      }
       pubkeyBytes = toUint8(key.pubKey, null);
     }
     if (!pubkeyBytes) throw new Error('Could not read wallet public key.');

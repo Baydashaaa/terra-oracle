@@ -198,16 +198,6 @@ document.getElementById('ask-form').addEventListener('submit', async function(e)
 // ─── PROTOCOL WALLETS ─────────────────────────────────────────
 const ADMIN_WALLET    = 'terra15jt5a9ycsey4hd6nlqgqxccl9aprkmg2mxmfc6';
 const TREASURY_WALLET = 'terra1cjpwx84jj2u822wmzuylfzsf99rr3gdn2sqesw'; // Protocol Treasury wallet
-// Оплата вопроса идёт на КОНТРАКТ пула, а не на прежний операторский кошелёк
-// (переезд 1 сентября 2026). Деньги ложатся на баланс контракта; при ближайшем
-// расчёте они входят в carry (carry = баланс минус выплаченное), а из carry - в
-// пот следующего раунда. То есть спонсорские средства попадают в приз со
-// сдвигом на один раунд, но без единого ручного перевода.
-const WEEKLY_DRAW_WALLET = 'terra19w39c3qz6kc756hap92x374reptah9kp5825f5c67hmquy383r5qd7dmd8'; // Weekly Draw Pool (контракт)
-// Прежний адрес: оплаты до 1 сентября 2026 проверяются по нему.
-const WEEKLY_DRAW_WALLET_LEGACY = 'terra152lcj50e47865dwrc9u3u67rnrm6kpfnwejdjl';
-const BURN_WALLET     = 'terra1gl53m8f096jvs6366yzee7p3qz6yxva35pjefz';
-const PROTOCOL_WALLET = ADMIN_WALLET;
 
 // ── Admin actions ────────────────────────────────────────────────────────────
 // Общего секрета больше нет. Он был один на все действия, вводился через

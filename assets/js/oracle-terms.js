@@ -727,6 +727,9 @@ font:700 16px/1 "Rajdhani",sans-serif;letter-spacing:.03em;color:#fff;background
     if (readyP) await readyP;
     if (!cfg || cfg.trigger !== 'connect') return;
     if (!addr) { if (!viewOnly) closeGate(); return; }
+    // Кошелёк только для просмотра подписать не может: gate запирал сайт
+    // без выхода. Условия он подпишет, когда подключит расширение.
+    if (typeof isViewOnlyProvider === 'function' && isViewOnlyProvider()) { if (!viewOnly) closeGate(); return; }
     if (validRecord(loadRecords()[addr])) { if (!viewOnly) closeGate(); return; }
     if (root && pendingAddr === addr) return;
     closeGate();
