@@ -795,11 +795,20 @@ if (document.readyState === 'loading') {
 } else {
   renderChatPage();
 }
-setInterval(loadChatFromChain, 60000); // 60s poll - reduced from 30s for performance
+// Опрос только в видимой вкладке: свёрнутая вкладка раньше дёргала воркер
+// и узел круглые сутки (~6 запросов в минуту на каждую забытую вкладку).
+setInterval(() => { if (!document.hidden) loadChatFromChain(); }, 60000);
+// Вернулись во вкладку - сразу свежие данные, не ждём следующего такта.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  loadChatFromChain();
+  if (typeof loadQuestionsFromWorker === 'function') loadQuestionsFromWorker().catch(() => {});
+});
 
 // ── Auto-refresh: pool balance + questions every 30s ──────────────────────────
 (function startAutoRefresh() {
   setInterval(() => {
+    if (document.hidden) return;
     // Refresh pool balance silently
     if (typeof fetchPoolBalance === 'function') {
       fetchPoolBalance('terra19w39c3qz6kc756hap92x374reptah9kp5825f5c67hmquy383r5qd7dmd8').catch(() => {});
@@ -810,8 +819,9 @@ setInterval(loadChatFromChain, 60000); // 60s poll - reduced from 30s for perfor
     }
     // Refresh vote counts if on vote page
     if (typeof loadVotesFromWorker === 'function') {
-      const votePage = document.getElementById('vote-page');
-      if (votePage && votePage.style.display !== 'none') {
+      // Был id 'vote-page', которого нет в разметке: обновление не срабатывало никогда.
+      const votePage = document.getElementById('page-vote');
+      if (votePage && votePage.classList.contains('active')) {
         loadVotesFromWorker().catch(() => {});
       }
     }

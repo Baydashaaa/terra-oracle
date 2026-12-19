@@ -73,18 +73,7 @@
   rafId = requestAnimationFrame(draw);
 })();
 
-window.openBagWalletPicker = function() {
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  setTimeout(() => {
-    const dropdown = document.getElementById('wallet-dropdown');
-    if (dropdown) dropdown.classList.add('open');
-  }, 350);
-};
-
-/* ── NAV CONNECTOR LINES ─────────────────────────────────── */
-function drawNavLines() {
-  // Lines handled via CSS ::before pseudo-elements
-}
+// openBagWalletPicker живёт в app/wallet.js (здесь была его копия).
 
 // Mark active nav node
 function _wrapShowPage() {
@@ -103,5 +92,3 @@ function _wrapShowPage() {
 _wrapShowPage();
 document.addEventListener('DOMContentLoaded', _wrapShowPage);
 
-window.addEventListener('load', () => { setTimeout(drawNavLines, 100); });
-window.addEventListener('resize', drawNavLines);
