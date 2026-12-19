@@ -33,7 +33,7 @@ let _taxRate = null;
 async function taxRate() {
   if (_taxRate !== null) return _taxRate;
   try {
-    const r = await safeFetch(`${LCD_URL}/terra/treasury/v1beta1/tax_rate`);
+    const r = await safeFetch(`${LCD_URL}/terra/tax/v1beta1/burn_tax_rate`);
     if (r.ok) {
       const v = Number((await r.json())?.tax_rate);
       if (Number.isFinite(v) && v > 0 && v < 0.2) {
@@ -151,9 +151,12 @@ function concat(...a) { return Buffer.concat(a); }
 async function buildSignedTx(privateKey, publicKey, fromAddr, toAddr, amountUluna, memo, accountNumber, sequence) {
   const enc = (s) => Buffer.from(s);
 
-  const gasFee   = Math.ceil(GAS_LIMIT * GAS_PRICE);
-  const taxFee   = Math.ceil(amountUluna * await taxRate());
-  const totalFee = gasFee + taxFee;
+  // Комиссия = только газ. Burn tax (1.5%) сеть удерживает из самого
+  // перевода: получатель получает сумма × 0.985, а отправитель тратит сумму
+  // + газ (проверено на транзакции чата 22.11: 5 000 = 4 925 + 75 налога).
+  // Налог, добавленный к комиссии, уходил валидаторам ВТОРОЙ раз. Выплаты
+  // circuit-draw.js платят только газ и проходят.
+  const totalFee = Math.ceil(GAS_LIMIT * GAS_PRICE);
 
   // Build MsgSend
   const coinP   = concat(encodeField(1, 2, enc('uluna')), encodeField(2, 2, enc(String(amountUluna))));

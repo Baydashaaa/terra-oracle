@@ -41,7 +41,7 @@ let _taxRate = null;
 async function taxRate() {
   if (_taxRate !== null) return _taxRate;
   try {
-    const r = await safeFetch(`${LCD_URL}/terra/treasury/v1beta1/tax_rate`);
+    const r = await safeFetch(`${LCD_URL}/terra/tax/v1beta1/burn_tax_rate`);
     if (r.ok) {
       const v = Number((await r.json())?.tax_rate);
       if (Number.isFinite(v) && v > 0 && v < 0.2) {
@@ -92,7 +92,12 @@ function encodeField(f,w,d) { const t=encodeVarint((f<<3)|w);if(w===2){return Bu
 
 async function sendTokens(privateKey, publicKey, fromAddr, toAddr, amountUluna, memo, accountNumber, sequence) {
   const enc = s => Buffer.from(s);
-  const totalFee = Math.ceil(GAS_LIMIT*GAS_PRICE) + Math.ceil(Number(amountUluna) * await taxRate());
+  // Комиссия = только газ. Burn tax (1.5%) сеть удерживает из самого
+  // перевода: получатель получает сумма × 0.985, а отправитель тратит сумму
+  // + газ (проверено на транзакции чата 22.11: 5 000 = 4 925 + 75 налога).
+  // Налог, добавленный к комиссии, уходил валидаторам ВТОРОЙ раз. Выплаты
+  // circuit-draw.js платят только газ и проходят.
+  const totalFee = Math.ceil(GAS_LIMIT*GAS_PRICE);
 
   const coinP   = Buffer.concat([encodeField(1,2,enc('uluna')),encodeField(2,2,enc(String(amountUluna)))]);
   const msgSP   = Buffer.concat([encodeField(1,2,enc(fromAddr)),encodeField(2,2,enc(toAddr)),encodeField(3,2,coinP)]);
@@ -153,7 +158,8 @@ async function run() {
   // бюджет по одной, а платить по другой, последняя выплата снова окажется
   // без покрытия - ровно та поломка, из-за которой появился этот расчёт.
   const rate = await taxRate();
-  const distributable = Math.floor(budget / (1 + rate));
+  // Налог не прибавляется к расходу кошелька: он вычитается из переводов.
+  const distributable = Math.floor(budget);
   if (distributable <= 0) throw new Error('Balance too small to cover fees');
 
   // Порядок - от мелкой доли к крупной. Если денег всё же не хватит, не
@@ -170,7 +176,7 @@ async function run() {
   amounts[ORDER[ORDER.length - 1]] = distributable - assigned;
 
   const planTax = Object.values(amounts).reduce((s, x) => s + Math.ceil(x * rate), 0);
-  const planSpend = Object.values(amounts).reduce((s, x) => s + x, 0) + planTax + 4 * gasFee;
+  const planSpend = Object.values(amounts).reduce((s, x) => s + x, 0) + 4 * gasFee;
 
   console.log(DRY ? '\n=== DRY RUN - nothing will be sent ===\nPlan:' : '\nPlan:');
   for (const [key, amt] of Object.entries(amounts)) {
@@ -178,7 +184,7 @@ async function run() {
   }
   const L = n => (n / 1_000_000).toLocaleString(undefined, { maximumFractionDigits: 0 });
   console.log(`\n  distributable ${L(distributable)} LUNC`);
-  console.log(`  transfer tax  ${L(planTax)} LUNC  (0.5% of each transfer)`);
+  console.log(`  burn tax      ${L(planTax)} LUNC  (${(rate * 100).toFixed(2)}%, taken out of the transfers - recipients get that much less)`);
   console.log(`  gas           ${L(4 * gasFee)} LUNC  (4 × ${L(gasFee)})`);
   console.log(`  total spend   ${L(planSpend)} LUNC of ${L(Number(balance))} LUNC`);
   console.log(`  left on wallet ${L(Number(balance) - planSpend)} LUNC`);
