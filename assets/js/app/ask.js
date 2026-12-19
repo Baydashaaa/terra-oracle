@@ -48,7 +48,7 @@ function readPaidQuestion() {
 // in. Runs on connect, and only when nothing is stored locally.
 async function checkUnusedPayment(wallet) {
   if (!wallet || readPaidQuestion()) return;
-  if (wallet === ADMIN_WALLET) return;
+  if (isAdminWallet(wallet)) return;
   try {
     const res = await fetch(`${WORKER_URL}/questions/unused-payment?wallet=${wallet}`);
     if (!res.ok) return;
@@ -196,7 +196,12 @@ document.getElementById('ask-form').addEventListener('submit', async function(e)
 });
 
 // ─── PROTOCOL WALLETS ─────────────────────────────────────────
-const ADMIN_WALLET    = 'terra15jt5a9ycsey4hd6nlqgqxccl9aprkmg2mxmfc6';
+// Админы сайта: только показывают админ-панель. Решает Worker
+// (ADMIN_WALLETS в terra-oracle-worker), список должен совпадать.
+// terra15jt5... выведен: его мнемоника была на потерянной флешке.
+const ADMIN_WALLETS = ['terra1chwts59srj665gpz2xzd3qd7ppx8xht4k7g8wx']; // council-2
+function isAdminWallet(addr) { return !!addr && ADMIN_WALLETS.indexOf(addr) >= 0; }
+window.isAdminWallet = isAdminWallet;
 const TREASURY_WALLET = 'terra1cjpwx84jj2u822wmzuylfzsf99rr3gdn2sqesw'; // Protocol Treasury wallet
 
 // ── Admin actions ────────────────────────────────────────────────────────────

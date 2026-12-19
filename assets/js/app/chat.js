@@ -827,8 +827,8 @@ window.setWalletConnected = function(address) {
   document.getElementById('vote-wallet-status').innerHTML = '<span style="font-size:11px;color:var(--green);">✓ ' + address.slice(0,8)+'...'+address.slice(-4) + '</span>';
   const adminPanel = document.getElementById('admin-panel');
   if (adminPanel) {
-    adminPanel.style.display = address === ADMIN_WALLET ? 'block' : 'none';
-    if (address === ADMIN_WALLET) { applyVoteStates(); updateAdminPanel(); setTimeout(_adminInitOptions, 100); }
+    adminPanel.style.display = isAdminWallet(address) ? 'block' : 'none';
+    if (isAdminWallet(address)) { applyVoteStates(); updateAdminPanel(); setTimeout(_adminInitOptions, 100); }
   }
   applyStoredVotes(); applyVoteStates(); renderVotes();
 }

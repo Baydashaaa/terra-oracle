@@ -305,7 +305,7 @@ window.adminCreateVote = async function() {
 
   if (!title)          { showAdminToast('Enter a title', 'red'); return; }
   if (opts.length < 2) { showAdminToast('Add at least 2 options', 'red'); return; }
-  if (!globalWalletAddress || globalWalletAddress !== ADMIN_WALLET) {
+  if (!isAdminWallet(globalWalletAddress)) {
     showAdminToast('Admin wallet not connected', 'red'); return;
   }
 
