@@ -21,8 +21,9 @@
     '.dr-src{-webkit-text-fill-color:transparent !important;text-shadow:none !important}' +
     'dr-lay{position:absolute;display:flex;align-items:center;justify-content:center;' +
       'pointer-events:none;overflow:hidden;z-index:2;white-space:pre;font-variant-numeric:tabular-nums}' +
-    'dr-s{position:relative;display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:top}' +
-    'dr-s>dr-d{display:block;height:1.2em}' +
+    'dr-s{position:relative;display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:top;text-align:center}' +
+    'dr-s>dr-d{display:block;height:1.2em;white-space:pre}' +
+    'dr-s[dg]{width:var(--dr-w,auto)}' +
     'dr-s>dr-d.dr-in{position:absolute;left:0;right:0;top:0}';
   (document.head || document.documentElement).appendChild(css);
 
@@ -61,11 +62,26 @@
       lay.style.letterSpacing = cs.letterSpacing;
       lay.style.textShadow = shadow && shadow !== 'none' ? shadow : '';
       lay.style.color = cs.color;
+      var fk = cs.fontFamily + cs.fontSize + cs.fontWeight;
+      if (fk !== lay._fk) {
+        lay._fk = fk;
+        var m = document.createElement('dr-d');
+        m.style.cssText = 'position:absolute;visibility:hidden;display:inline-block;white-space:pre';
+        lay.appendChild(m);
+        var w = 0;
+        '0123456789'.split('').forEach(function (d) { m.textContent = d; w = Math.max(w, m.getBoundingClientRect().width); });
+        lay.removeChild(m);
+        if (w) lay.style.setProperty('--dr-w', Math.ceil(w) + 'px');
+        else lay._fk = '';
+      }
       lay.style.justifyContent = cs.textAlign === 'left' || cs.textAlign === 'start' ? 'flex-start' : 'center';
     }
 
     function slot(ch) {
       var s = document.createElement('dr-s');
+      // digit slots share one width (the widest digit), so a narrow 1 and a
+      // wide 0 never push or overlap their neighbours mid-roll
+      if (/\d/.test(ch)) s.setAttribute('dg', '');
       var i = document.createElement('dr-d');
       i.textContent = ch;
       s.appendChild(i);
@@ -79,13 +95,26 @@
       for (var k = 0; k < txt.length; k++) slots.push(slot(txt[k]));
     }
 
+    // Bring a slot back to one digit at rest: cancels a roll still running
+    // (a tick that came early, a tab that was in the background) so two
+    // rolls never stack in one slot.
+    function settle(s) {
+      (s.anims || []).forEach(function (a) { try { a.cancel(); } catch (e) {} });
+      s.anims = [];
+      [].slice.call(s.el.children).forEach(function (c) { if (c !== s.cur) s.el.removeChild(c); });
+      s.cur.className = '';
+    }
+
     function roll(s, ch) {
+      settle(s);
       var old = s.cur;
       var nw = document.createElement('dr-d');
       nw.textContent = ch;
       s.v = ch;
       s.cur = nw;
-      if (reduced || !nw.animate) {
+      if (/\d/.test(ch)) s.el.setAttribute('dg', ''); else s.el.removeAttribute('dg');
+      // a background tab or reduced motion: swap without moving
+      if (reduced || !nw.animate || document.hidden) {
         s.el.textContent = '';
         s.el.appendChild(nw);
         return;
@@ -93,15 +122,11 @@
       // the outgoing digit keeps the slot's width until it has left
       nw.className = 'dr-in';
       s.el.appendChild(nw);
-      nw.animate([{ transform: 'translateY(-100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }],
-        { duration: DUR, easing: EASE, fill: 'both' });
-      var out = old.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(100%)', opacity: 0 }],
-        { duration: DUR, easing: EASE, fill: 'both' });
-      out.onfinish = function () {
-        if (old.parentNode) old.parentNode.removeChild(old);
-        nw.className = '';
-        nw.getAnimations && nw.getAnimations().forEach(function (a) { a.cancel(); });
-      };
+      var o = { duration: DUR, easing: EASE, fill: 'both' };
+      var a1 = nw.animate([{ transform: 'translateY(-100%)', opacity: 0 }, { transform: 'translateY(0)', opacity: 1 }], o);
+      var a2 = old.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(100%)', opacity: 0 }], o);
+      s.anims = [a1, a2];
+      a2.onfinish = function () { if (s.cur === nw) settle(s); };
     }
 
     function update() {
@@ -119,6 +144,15 @@
     // colour follows heat states and font follows breakpoints
     setInterval(place, 1000);
     window.addEventListener('resize', place);
+    // the box can move without a window resize (tab switch, text length,
+    // panel opening): follow it at once instead of on the next second
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { place(); });
+      ro.observe(el); ro.observe(host);
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { slots.forEach(settle); place(); }
+    });
   }
 
   window.DigitRoll = DigitRoll;
