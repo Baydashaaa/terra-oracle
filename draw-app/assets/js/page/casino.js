@@ -77,14 +77,6 @@
     var secEl = $('t-secs');
     var now = secEl ? secEl.textContent : null;
     if (now !== lastSecs && lastSecs !== null && !reduced) {
-      // flip on every digit that changed
-      ['t-days', 't-hours', 't-mins', 't-secs'].forEach(function (id) {
-        var el = $(id); if (!el) return;
-        if (el.dataset.csPrev !== el.textContent) {
-          el.classList.remove('cs-flip'); void el.offsetWidth; el.classList.add('cs-flip');
-          el.dataset.csPrev = el.textContent;
-        }
-      });
       if (sec > 0 && sec <= 10) {
         try {
           var snd = window.parent && window.parent !== window && window.parent.OracleSound;
@@ -269,6 +261,8 @@
   function start() {
     mountUnits();
     mountBulbs(); mountOdds(); mountFeed(); mountLive();
+    // digits roll like a counter (digit-roll.js) instead of flipping the whole box
+    if (window.DigitRoll) ['t-days', 't-hours', 't-mins', 't-secs'].forEach(function (id) { window.DigitRoll($(id)); });
     heat(); odds(); feed();
     setInterval(function () { heat(); odds(); }, 500);
     setInterval(function () { mountFeed(); feed(); }, 3000);

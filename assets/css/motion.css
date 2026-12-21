@@ -62,9 +62,6 @@
 /* Наклон карточек модулей (блик за курсором убран) */
 .motion-on .mod{transform-style:preserve-3d;transition:transform .35s cubic-bezier(.2,.7,.2,1),border-color .2s,box-shadow .2s;will-change:transform}
 
-/* Цифры таймера: новая въезжает сверху */
-.motion-on .clock b.tick{animation:tickIn .32s cubic-bezier(.2,.7,.2,1)}
-@keyframes tickIn{from{opacity:.2;transform:translateY(-7px)}to{opacity:1;transform:none}}
 
 /* Шкала YES/NO заполняется, когда карточка появляется */
 .motion-on .rv-in .mk2-bar .y{transform-origin:left;animation:barGrow .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--rd,0ms) + 80ms)}

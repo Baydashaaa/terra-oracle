@@ -262,12 +262,9 @@ body.oracle-predraw .cs-bulbs i{animation:cs-blink .5s steps(1,end) infinite !im
 @keyframes cs-blink{0%{opacity:1}50%{opacity:.15}}
 
 /* ---- 2. timer heat + flip ---- */
-html.is-embedded .timer-num.cs-flip{animation:cs-flip .42s cubic-bezier(.2,.8,.2,1)}
-@keyframes cs-flip{0%{transform:perspective(300px) rotateX(-70deg);filter:brightness(1.6)}100%{transform:none;filter:none}}
 html.is-embedded[data-heat="hour"] .timer-num{color:#ffd27a !important;box-shadow:var(--c-well-sh),inset 0 0 18px rgba(255,170,40,.18) !important}
 html.is-embedded[data-heat="hour"] .timer-label{color:#ffd27a !important}
 html.is-embedded[data-heat="final"] .timer-num{color:#ff8a8a !important;animation:cs-hot 1s ease-in-out infinite}
-html.is-embedded[data-heat="final"] .timer-num.cs-flip{animation:cs-flip .42s cubic-bezier(.2,.8,.2,1),cs-hot 1s ease-in-out infinite}
 html.is-embedded[data-heat="final"] .timer-label{color:#ff8a8a !important}
 @keyframes cs-hot{0%,100%{box-shadow:var(--c-well-sh),inset 0 0 14px rgba(255,60,80,.18)}50%{box-shadow:var(--c-well-sh),inset 0 0 22px rgba(255,60,80,.45),0 0 18px -4px rgba(255,60,80,.6)}}
 

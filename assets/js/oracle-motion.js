@@ -330,18 +330,8 @@
 
   // ── 8. смена цифр таймера ──────────────────────────────────────────────────
 
-  function tick(el) {
-    if (el._tick) return;
-    el._tick = true;
-    var last = el.textContent;
-    new MutationObserver(function () {
-      if (el.textContent === last) return;
-      last = el.textContent;
-      el.classList.remove('tick');
-      void el.offsetWidth;
-      el.classList.add('tick');
-    }).observe(el, { childList: true, characterData: true, subtree: true });
-  }
+  // Цифры катятся как у механического счетчика: digit-roll.js
+  function tick(el) { if (window.DigitRoll) window.DigitRoll(el); }
 
   // ── запуск ─────────────────────────────────────────────────────────────────
 
