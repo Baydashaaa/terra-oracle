@@ -19,11 +19,11 @@
   var css = document.createElement('style');
   css.textContent =
     '.dr-src{-webkit-text-fill-color:transparent !important;text-shadow:none !important}' +
-    '.dr-lay{position:absolute;display:flex;align-items:center;justify-content:center;' +
+    'dr-lay{position:absolute;display:flex;align-items:center;justify-content:center;' +
       'pointer-events:none;overflow:hidden;z-index:2;white-space:pre;font-variant-numeric:tabular-nums}' +
-    '.dr-s{position:relative;display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:top}' +
-    '.dr-s>i{display:block;font-style:normal;height:1.2em}' +
-    '.dr-s>i.dr-in{position:absolute;left:0;right:0;top:0}';
+    'dr-s{position:relative;display:inline-block;height:1.2em;line-height:1.2em;overflow:hidden;vertical-align:top}' +
+    'dr-s>dr-d{display:block;height:1.2em}' +
+    'dr-s>dr-d.dr-in{position:absolute;left:0;right:0;top:0}';
   (document.head || document.documentElement).appendChild(css);
 
   function DigitRoll(el) {
@@ -31,10 +31,12 @@
     el._dr = true;
     var host = el.parentNode;
     if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-    var lay = document.createElement('span');
-    lay.className = 'dr-lay';
+    // own tag names: page rules like '.clock span' or '.clock div' must not reach the layer
+    var lay = document.createElement('dr-lay');
     lay.setAttribute('aria-hidden', 'true');
     host.appendChild(lay);
+    // the source's own glow is switched off with its text, so the layer carries it
+    var shadow = getComputedStyle(el).textShadow;
     el.classList.add('dr-src');
 
     var slots = [];
@@ -49,16 +51,22 @@
       lay.style.paddingRight = cs.paddingRight;
       lay.style.boxSizing = 'border-box';
       lay.style.borderRadius = cs.borderRadius;
-      lay.style.font = cs.font;
+      // longhands: the 'font' shorthand reads back empty when the element
+      // uses tabular-nums, and the layer then fell back to a small font
+      lay.style.fontFamily = cs.fontFamily;
+      lay.style.fontSize = cs.fontSize;
+      lay.style.fontWeight = cs.fontWeight;
+      lay.style.fontStyle = cs.fontStyle;
+      lay.style.lineHeight = cs.lineHeight;
       lay.style.letterSpacing = cs.letterSpacing;
+      lay.style.textShadow = shadow && shadow !== 'none' ? shadow : '';
       lay.style.color = cs.color;
       lay.style.justifyContent = cs.textAlign === 'left' || cs.textAlign === 'start' ? 'flex-start' : 'center';
     }
 
     function slot(ch) {
-      var s = document.createElement('span');
-      s.className = 'dr-s';
-      var i = document.createElement('i');
+      var s = document.createElement('dr-s');
+      var i = document.createElement('dr-d');
       i.textContent = ch;
       s.appendChild(i);
       lay.appendChild(s);
@@ -73,7 +81,7 @@
 
     function roll(s, ch) {
       var old = s.cur;
-      var nw = document.createElement('i');
+      var nw = document.createElement('dr-d');
       nw.textContent = ch;
       s.v = ch;
       s.cur = nw;
