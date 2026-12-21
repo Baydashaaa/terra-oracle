@@ -38,6 +38,10 @@
   background:rgba(5,7,18,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   border:1px solid rgba(var(--tone-rgb),.5);box-shadow:0 0 14px -5px rgb(var(--tone-rgb))}
 .mod-live span{overflow:hidden;text-overflow:ellipsis}
+/* Oracle Draw chip: daily and weekly pool take turns (mod-live.js) */
+.mod-live--cycle{--tone-rgb:var(--live-rgb);transition:border-color .4s ease,box-shadow .4s ease}
+.mod-live--cycle span{display:inline-block;text-overflow:clip}
+.mod-live--cycle i{transition:background-color .4s ease}
 .mod-live i{flex:none;width:7px;height:7px;border-radius:50%;background:rgb(var(--tone-rgb));box-shadow:0 0 0 0 rgba(var(--tone-rgb),.7);animation:mod-ping 1.8s ease-out infinite}
 @keyframes mod-ping{0%{box-shadow:0 0 0 0 rgba(var(--tone-rgb),.7)}100%{box-shadow:0 0 0 8px rgba(var(--tone-rgb),0)}}
 @media (prefers-reduced-motion:reduce){.mod-live i,.mods > .mod .go::after{animation:none}.mods > .mod:hover > img{transform:none}}
