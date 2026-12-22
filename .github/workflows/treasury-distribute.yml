@@ -18,9 +18,14 @@ on:
         required: false
         default: 'false'
       resume:
-        description: 'Finish the last interrupted run: pay only its unpaid legs, at the amounts first planned'
+        description: 'Finish the open batch in data/treasury-ledger.json: send only its unconfirmed legs, at the planned amounts'
         required: false
         default: 'false'
+
+# The ledger (data/treasury-ledger.json) is committed by the script itself
+# before every transfer, so the job needs write access to the repository.
+permissions:
+  contents: write
 
 # One run at a time, never cancelled mid-batch.
 concurrency:
@@ -45,6 +50,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Git identity for the ledger commits
+        run: |
+          git config user.name "treasury-ledger"
+          git config user.email "actions@users.noreply.github.com"
+
       - name: Run treasury distribution
         env:
           TREASURY_MNEMONIC: ${{ secrets.TREASURY_MNEMONIC_V2 }}
@@ -60,10 +70,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: distribution-result-${{ github.run_id }}
-          path: distribution-result.json
+          name: treasury-ledger-${{ github.run_id }}
+          path: data/treasury-ledger.json
           if-no-files-found: ignore
-          retention-days: 400
+          # public repositories keep artifacts at most 90 days; the durable
+          # record is the ledger committed to the repository, not this copy
+          retention-days: 90
 
       - name: Log completion
         if: always()
