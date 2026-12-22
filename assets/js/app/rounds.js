@@ -39,6 +39,12 @@
   // и раунд вернёт ставки. Нет ответа - говорим осторожно, без обещаний.
   let HOUSE = null;
   const TAX = (typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET) ? 0.5 : 1.5;
+  // Gas the wallet charges: the gas limits submit() and collect() send, at the
+  // columbus-5 gas price. Shown as an estimate next to the amounts.
+  const GAS_PRICE = 28.325;
+  const GAS_PREDICT_U = BigInt(Math.ceil(400000 * GAS_PRICE));
+  const GAS_COLLECT_U = BigInt(Math.ceil(470000 * GAS_PRICE));
+  const afterTax = (u) => u - (u * BigInt(Math.round(TAX * 100))) / 10000n;
   async function loadHouse() {
     try {
       const r = await fetch(NET.worker + '/house', { cache: 'no-store' });
@@ -272,7 +278,7 @@
       <li><b>The start price is the target.</b> UP wins if the price five minutes later is higher, DOWN wins if it is lower.</li>
       <li><b>Winners share the losing side.</b> Your stake comes back plus your share of the other side, minus a ${(C().fee_bps / 100).toFixed(0)}% fee taken only from the losing side.</li>
       <li><b>A rival when the house can.</b> If everyone is on one side, a minute before the start the house takes the other side with part of its amount, never less than half. If it can't offer that much, it stays out and the round refunds.</li>
-      <li><b>Refunds, never a guess.</b> If the price does not move, a side stays empty or the price is not posted in time, everyone gets their stake back with no fee.</li>
+      <li><b>Refunds, never a guess.</b> If the price does not move, a side stays empty or the price is not posted in time, everyone gets their stake back with no game fee. The network still takes about ${TAX}% of the stake on the way out, and both transactions cost gas, so a refunded prediction costs a little.</li>
       <li><b>Where the price comes from.</b> The median of several exchanges, posted on chain at every boundary with each exchange's price, so anyone can check it.</li>
       <li><b>Collect.</b> Winnings wait in the contract until you press Collect. The network tax takes about ${TAX}% of each transfer out of the contract.</li>
     </ol>`;
@@ -345,6 +351,7 @@
             <button type="button" class="rd-go" disabled>Pick UP or DOWN</button>
             <div class="rd-pool"></div>
             <p class="rd-house"></p>
+            <p class="rd-cost"></p>
           </div>
         </div>
 
@@ -531,6 +538,19 @@
       ? `Nobody on ${empty} yet. A minute before the start the house may take it; if it doesn't, the round refunds.`
       : '';
     el.querySelector('.rd-house').classList.toggle('warn', noHouse);
+    // What the player pays and gets back, before signing: gross and net of the
+    // network tax, the refund case, and gas apart (Nans review, 22 Dec).
+    const costEl = el.querySelector('.rd-cost');
+    if (side === null || !amount) costEl.textContent = '';
+    else {
+      const stakeU = BigInt(Math.round(amount)) * 1000000n;
+      const winU = estimate(r, side, stakeU);
+      const parts = [];
+      if (winU) parts.push(`If you win: about ${lunc(winU)} LUNC, ${lunc(afterTax(winU))} after the ${TAX}% network tax.`);
+      parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax).`);
+      parts.push(`Gas: about ${lunc(GAS_PREDICT_U)} LUNC to predict and ${lunc(GAS_COLLECT_U)} to collect, paid by your wallet.`);
+      costEl.textContent = parts.join(' ');
+    }
     paintChips();
 
     const go = el.querySelector('.rd-go');
@@ -545,7 +565,7 @@
     const est = estimate(r, side, BigInt(Math.round(amount)) * 1000000n);
     go.disabled = busy || closing;
     go.textContent = busy ? 'Waiting for the block…' : closing ? 'Next round opens in a moment'
-      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(est)}, ≈ ${lunc(est - (est * BigInt(Math.round(TAX * 100))) / 10000n)} after ${TAX}% tax, gas extra` : ''}`;
+      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(afterTax(est))}` : ''}`;
   }
 
   function paintStrip() {
