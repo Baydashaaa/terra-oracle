@@ -178,8 +178,38 @@ async function recentDistribution(addr) {
   const since = Date.now() - 5 * 86400e3;
   return (j.tx_responses || []).filter(t => Date.parse(t.timestamp) >= since
     && String(t.tx?.body?.memo || '').startsWith('Treasury:'))
-    .map(t => ({ hash: t.txhash, height: t.height, memo: t.tx.body.memo, code: t.code }));
+    .map(t => {
+      const memo = t.tx.body.memo, p = parseMemo(memo);
+      let credited = 0n;
+      for (const ev of t.events || []) {
+        if (ev.type !== 'coin_received') continue;
+        const a = Object.fromEntries((ev.attributes || []).map(x => [x.key, x.value]));
+        if (p && a.receiver === WALLETS[p.key] && /^\d+uluna$/.test(a.amount || '')) credited += BigInt(a.amount.slice(0, -5));
+      }
+      return { hash: t.txhash, height: t.height, time: Date.parse(t.timestamp), memo, code: t.code, credited, ...(p || {}) };
+    });
 }
+
+// Every transfer carries the whole plan of its run in the memo:
+//   "Treasury: <run> <leg> plan=dev:<u>,reserve:<u>,rewards:<u>,liquidity:<u>"
+// so a run interrupted half-way can be resumed from the chain alone, paying
+// only the legs without a confirmed transfer, at the amounts first planned.
+function planMemo(run, key, amounts) {
+  return `Treasury: ${run} ${key} plan=` + ORDER.map(k => `${k}:${amounts[k] || 0}`).join(',');
+}
+function parseMemo(memo) {
+  const m = String(memo).match(/^Treasury: (\S+) (dev|reserve|rewards|liquidity) plan=(\S+)$/);
+  if (!m) return null;
+  const plan = {};
+  for (const x of m[3].split(',')) { const [k, v] = x.split(':'); if (!(k in DISTRIBUTION) || !/^\d+$/.test(v)) return null; plan[k] = Number(v); }
+  return { run: m[1], key: m[2], plan };
+}
+// Chain rounding, measured: a 215,000,000,000 uluna send credited exactly
+// 211,775,000,000 at 1.5%, and 73,500 at 0.5% credited 73,133 (the tax
+// 367.5 is truncated). So the credit is amount - floor(amount * rate).
+const expectedNet = (amount, rate) => BigInt(amount) - BigInt(Math.floor(amount * rate));
+// Smallest first: if money runs short, the smallest share fails, not 10% of dev.
+const ORDER = ['dev', 'reserve', 'rewards', 'liquidity'];
 
 async function run() {
   // Холостой прогон: доходим до полного плана и останавливаемся перед
@@ -198,7 +228,8 @@ async function run() {
   const balance = BigInt(balData.balances?.find(b=>b.denom==='uluna')?.amount||'0');
   console.log(`Balance: ${(Number(balance)/1_000_000).toLocaleString()} LUNC`);
 
-  if (balance < MIN_BALANCE) { console.log('Below minimum (100,000 LUNC). Skipping.'); process.exit(0); }
+  const RESUME = /^(1|true|yes)$/i.test(process.env.RESUME || '');
+  if (balance < MIN_BALANCE && !RESUME) { console.log('Below minimum (100,000 LUNC). Skipping.'); process.exit(0); }
 
   // Сколько можно раздать, чтобы хватило на всё.
   //
@@ -213,13 +244,12 @@ async function run() {
   const rate = await taxRate();
   // Налог не прибавляется к расходу кошелька: он вычитается из переводов.
   const distributable = Math.floor(budget);
-  if (distributable <= 0) throw new Error('Balance too small to cover fees');
+  // a resume pays the first plan, not a new one, so it may run on a small balance
+  if (distributable <= 0 && !RESUME) throw new Error('Balance too small to cover fees');
 
-  // Порядок - от мелкой доли к крупной. Если денег всё же не хватит, не
-  // пройдёт наименьшая, а не десять процентов бюджета разработки.
-  const ORDER = ['dev', 'reserve', 'rewards', 'liquidity'];
-
-  const amounts = {};
+  // Порядок (ORDER) - от мелкой доли к крупной. Если денег всё же не хватит,
+  // не пройдёт наименьшая, а не десять процентов бюджета разработки.
+  let amounts = {};
   let assigned = 0;
   for (const key of ORDER.slice(0, -1)) {
     amounts[key] = Math.floor(distributable * DISTRIBUTION[key]);
@@ -261,12 +291,41 @@ async function run() {
 
   const FORCE = /^(1|true|yes)$/i.test(process.env.FORCE || '');
   const prior = await recentDistribution(sender);
-  if (prior.length && !FORCE) {
+  // The latest run with a plan in its memos, and which of its legs are paid.
+  const lastRun = prior.find(p => p.run)?.run || null;
+  const legs = prior.filter(p => p.run && p.run === lastRun);
+  const paid = new Set(legs.filter(p => p.code === 0 && p.credited > 0n).map(p => p.key));
+  const lastPlan = legs[0]?.plan || null;
+  const unpaid = lastPlan ? ORDER.filter(k => lastPlan[k] > 0 && !paid.has(k)) : [];
+  let runTag = new Date().toISOString().slice(0, 16) + 'Z';
+  if (RESUME) {
+    if (!lastRun) { console.error('RESUME: no distribution with a plan in the last 5 days'); process.exit(1); }
+    if (!unpaid.length) { console.log(`RESUME: run ${lastRun} is complete, nothing to send`); process.exit(0); }
+    const newest = Math.max(...legs.map(p => p.time));
+    if (Date.now() - newest < 10 * 60e3) {
+      console.error('RESUME: the run\'s last transfer is under 10 minutes old; a pending transfer could still land. Wait and rerun.');
+      process.exit(1);
+    }
+    runTag = lastRun;
+    amounts = Object.fromEntries(unpaid.map(k => [k, lastPlan[k]]));
+    const need = Object.values(amounts).reduce((s, x) => s + x, 0) + unpaid.length * gasFee;
+    console.log(`\nRESUME run ${lastRun}: paid ${[...paid].join(', ') || 'none'}; sending ${unpaid.map(k => `${k} ${(amounts[k] / 1e6).toLocaleString()}`).join(', ')} LUNC as first planned`);
+    if (need > Number(balance)) { console.error(`RESUME: needs ${(need / 1e6).toLocaleString()} LUNC, wallet has ${(Number(balance) / 1e6).toLocaleString()}`); process.exit(1); }
+  } else if (prior.length) {
     console.error('\nTreasury already sent distribution transfers in the last 5 days:');
     for (const p of prior) console.error(`  ${p.height} ${p.hash} code ${p.code} "${p.memo}"`);
-    console.error('Reconcile them first; rerun with FORCE=1 only if this run is meant to happen.');
-    process.exit(1);
+    if (unpaid.length) {
+      console.error(`Run ${lastRun} is incomplete (unpaid: ${unpaid.join(', ')}). Use RESUME=1: a fresh run would split the remainder 25/15/50/10 again.`);
+      process.exit(1);
+    }
+    if (!FORCE) { console.error('Reconcile them first; rerun with FORCE=1 only if this run is meant to happen.'); process.exit(1); }
   }
+  const fullPlan = RESUME ? lastPlan : amounts;
+  const fs = await import('fs');
+  const summary = { run: runTag, resume: RESUME, started: new Date().toISOString(), balance: String(balance),
+    tax_rate: rate, plan: Object.fromEntries(Object.entries(fullPlan).map(([k, v]) => [k, String(v)])), results: [] };
+  const save = () => { try { fs.writeFileSync('distribution-result.json', JSON.stringify(summary, null, 2)); } catch {} };
+  save();   // the plan is on disk before the first transfer
 
   // Fetch account ONCE up front. sendTokens needs accountNumber + sequence.
   // The sequence advances only once a tx is in a block (whatever its code);
@@ -277,20 +336,20 @@ async function run() {
   let   sequence      = parseInt(acct.sequence || '0');
   console.log(`Account #${accountNumber}, starting sequence ${sequence}`);
 
-  const runTag = new Date().toISOString().slice(0, 10);
-  const results = [];
+  const results = summary.results;
   let ok = 0, unknown = null;
   const failed = [];
   for (const key of ORDER) {
     const to = WALLETS[key];
     const amount = amounts[key];
     if (!amount || amount <= 0) continue;
-    const row = { key, to, amount: String(amount), expected_net: String(amount - Math.ceil(amount * rate)) };
-    results.push(row);
+    const expected = expectedNet(amount, rate);
+    const row = { key, to, amount: String(amount), expected_net: String(expected) };
+    results.push(row); save();
     console.log(`\nSending ${(amount/1_000_000).toLocaleString()} LUNC → ${key} (seq ${sequence})...`);
     let hash;
     try {
-      hash = await sendTokens(privateKey, publicKey, sender, to, amount, `Treasury: ${key} ${DISTRIBUTION[key]*100}% ${runTag}`, accountNumber, sequence);
+      hash = await sendTokens(privateKey, publicKey, sender, to, amount, planMemo(runTag, key, fullPlan), accountNumber, sequence);
       row.hash = hash;
     } catch (e) {
       if (e instanceof UnknownOutcome) {
@@ -314,21 +373,26 @@ async function run() {
       } else if (c.credited <= 0n) {
         console.error(`  INCLUDED but no credit to ${to} found in ${hash}`);
         row.status = 'no_credit'; failed.push(`${key}: no credit seen ${hash}`);
+      } else if (c.credited - expected > 1n || expected - c.credited > 1n) {
+        // 1 uluna of slack for the rounding direction; anything more is wrong
+        console.error(`  CREDIT MISMATCH: ${to} got ${c.credited}, expected ${expected} (${amount} less ${(rate * 100).toFixed(2)}% tax)`);
+        row.status = 'credit_mismatch'; failed.push(`${key}: credited ${c.credited}, expected ${expected}, ${hash}`);
       } else {
         console.log(`  OK: ${hash} block ${c.height}, credited ${(Number(c.credited)/1e6).toLocaleString()} LUNC`);
         row.status = 'ok'; ok++;
+        if (c.credited !== expected) row.note = `credited ${c.credited} vs expected ${expected}: rounding`;
       }
     } catch (e) {
       if (!(e instanceof UnknownOutcome)) throw e;
       console.error(`  UNKNOWN: ${e.message}`);
       row.status = 'unknown'; unknown = `${key}: ${hash}`;
       break;   // outcome unknown: stop the batch, reconcile before anything else
-    }
+    } finally { save(); }
   }
-  const summary = { run: new Date().toISOString(), balance: String(balance), distributable: String(distributable), tax_rate: rate, results };
-  try { (await import('fs')).writeFileSync('distribution-result.json', JSON.stringify(summary, null, 2)); } catch {}
+  summary.finished = new Date().toISOString(); save();
   console.log('\nRESULT ' + JSON.stringify(summary));
   console.log(`\n=== Done: ${ok}/${Object.values(amounts).filter(x => x > 0).length} confirmed ===`);
+  if (unknown || failed.length) console.error(`To finish this run later (after reconciling): RESUME=1, run ${runTag}.`);
 
   if (unknown) {
     console.error(`\nStopped: outcome unknown for ${unknown}. Check it on chain before any rerun.`);

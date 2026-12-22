@@ -17,6 +17,10 @@ on:
         description: 'Run even if a distribution was sent in the last 5 days'
         required: false
         default: 'false'
+      resume:
+        description: 'Finish the last interrupted run: pay only its unpaid legs, at the amounts first planned'
+        required: false
+        default: 'false'
 
 # One run at a time, never cancelled mid-batch.
 concurrency:
@@ -46,6 +50,7 @@ jobs:
           TREASURY_MNEMONIC: ${{ secrets.TREASURY_MNEMONIC_V2 }}
           DRY_RUN: ${{ inputs.dry_run }}
           FORCE: ${{ inputs.force }}
+          RESUME: ${{ inputs.resume }}
         run: node scripts/treasury-distribute.js
 
       - name: Keep the result
