@@ -63,29 +63,42 @@
   const GAS_PREDICT_U = BigInt(Math.ceil(400000 * GAS_PRICE));
   const GAS_COLLECT_U = BigInt(Math.ceil(470000 * GAS_PRICE));
   const afterTax = (u) => u - (u * BigInt(Math.round(TAX * 100))) / 10000n;
+  // Один запрос за раз и не чаще раза в 3 с: перерисовка могла просить
+  // обновление при каждом вызове houseFresh (восемь за одну перерисовку).
+  let houseLoading = false, houseAsked = 0;
   async function loadHouse() {
+    if (houseLoading || Date.now() - houseAsked < 3000) return;
+    houseLoading = true; houseAsked = Date.now();
     try {
       const r = await fetch(NET.worker + '/house', { cache: 'no-store' });
       if (r.ok) { const j = await r.json(); if (j && j.assets) { j._at = Date.now(); HOUSE = j; } }
     } catch (e) { /* прошлый ответ живёт, пока не устарел (houseFresh) */ }
+    finally { houseLoading = false; }
   }
   // Старый ответ не выдаём за текущий. Срок - ttl, который объявляет keeper
   // (60 с): и с момента расчёта, и с момента получения. И только в том раунде,
   // где ответ получен: со сменой раунда меняются бюджет и открытые ставки.
+  // Ответ годен строго моложе ttl (60 с: ровно 60 - уже нет), и по времени
+  // расчёта (as_of обязателен), и по времени получения; оба - в текущем
+  // раунде. as_of из будущего (часы keeper впереди наших больше чем на 5 с)
+  // не принимаем: возраст тогда не проверить.
   function houseFresh() {
-    if (!HOUSE || !HOUSE._at) return false;
+    if (!HOUSE || !HOUSE._at || !(Number(HOUSE.as_of) > 0)) return false;
     const ttl = Number(HOUSE.ttl) > 0 ? Number(HOUSE.ttl) : 60;
-    if (Date.now() - HOUSE._at > ttl * 1000) return false;
-    if (HOUSE.as_of && Date.now() / 1000 - HOUSE.as_of > ttl) return false;
+    const t = now(), asOf = Number(HOUSE.as_of), got = HOUSE._at / 1000;
+    if (asOf > t + 5) return false;
+    if (t - asOf >= ttl || t - got >= ttl) return false;
     try {
-      if (Math.floor(HOUSE._at / 1000 / R()) !== epochNow()) { loadHouse(); return false; }
+      const e = epochNow();
+      if (Math.floor(asOf / R()) !== e || Math.floor(got / R()) !== e) { loadHouse(); return false; }
     } catch (e) { return false; }
     return true;
   }
-  // Казна решает один раз, в минуту перед стартом раунда (keeper: от 75 до 25 с
-  // до старта). Позже новая ставка соперника от казны уже не получит.
-  const HOUSE_DECIDE = 60, HOUSE_LANDED = 45;
-  /** 'before' - решение впереди, 'deciding' - идёт сейчас, 'past' - принято. */
+  // Казна решает один раз за раунд: keeper ставит, когда до старта от 75 до
+  // 25 с, а транзакция ещё садится в блок. Поэтому до T-75 оценка условная,
+  // с T-75 до T-15 решение не подтверждено, после T-15 верим только пулу.
+  const HOUSE_DECIDE = 75, HOUSE_LANDED = 15;
+  /** 'before' - решение впереди, 'deciding' - не подтверждено, 'past' - окно закрыто. */
   function housePhase(r) {
     const left = r.epoch * R() - now();
     return left > HOUSE_DECIDE ? 'before' : left > HOUSE_LANDED ? 'deciding' : 'past';
@@ -561,7 +574,7 @@
         if (cov) pct = ` · ${Math.floor(Number((cov * 1000n) / mineU)) / 10}%`;
       }
       return `<button type="button" data-v="${v}" aria-pressed="${amount === v}"${tip}>
-        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Win ' + lunc(afterTax(est)) + pct : side === null ? 'LUNC' : 'Win -'}</small></button>`;
+        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Net ' + lunc(afterTax(est)) + pct : side === null ? 'LUNC' : 'Net -'}</small></button>`;
     }).join('');
   }
 
@@ -596,12 +609,12 @@
     const phase = housePhase(r);
     const noHouse = otherEmpty && mineU > 0n && cover === 0n;
     const share = cover ? Math.floor(Number((cover * 1000n) / mineU)) / 10 : 0;
-    const when = ahead === 2 ? `If the book stays like this, at ${houseAt}` : `At ${houseAt}`;
+    const when = `If the book stays like this, at about ${houseAt}`;
     el.querySelector('.rd-house').rdText = !empty ? ''
       : phase === 'past'
-      ? `Nobody on ${empty}. The house made its decision at ${houseAt} and did not take this side. Unless someone predicts ${empty} before the start, this round refunds.`
+      ? `No house stake in the pool. Unless someone predicts ${empty} before the start, this round will refund when it settles.`
       : phase === 'deciding'
-      ? `Nobody on ${empty} yet. The house is deciding right now; the pool will show its stake if it takes the side.`
+      ? `Nobody on ${empty} yet. The house decides between 75 and 25 seconds before the start; not confirmed yet. Its stake shows in the pool if it takes the side.`
       : noHouse
       ? `Nobody on ${empty} yet. The house takes at least half of a side or stays out, and right now it can't cover ${lunc(mineU)} LUNC. Unless someone predicts ${empty}, this round refunds.`
       : cover
@@ -616,7 +629,10 @@
       const stakeU = BigInt(Math.round(amount)) * 1000000n;
       const winU = estimate(r, side, stakeU);
       const parts = [];
-      if (winU) parts.push(`If you win: about ${lunc(winU)} LUNC, ${lunc(afterTax(winU))} after the ${TAX}% network tax.`);
+      if (winU) {
+        const profit = afterTax(winU) - stakeU - GAS_PREDICT_U - GAS_COLLECT_U;
+        parts.push(`If you win: about ${lunc(winU)} LUNC back before tax, ${lunc(afterTax(winU))} after the ${TAX}% network tax, a profit of about ${lunc(profit)} after your stake and gas. Later predictions can change this.`);
+      }
       const lost = stakeU - afterTax(stakeU) + GAS_PREDICT_U + GAS_COLLECT_U;
       parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax), so a refund costs you about ${lunc(lost)} LUNC in all, gas included.`);
       parts.push(`Gas: about ${lunc(GAS_PREDICT_U)} LUNC to predict and ${lunc(GAS_COLLECT_U)} to collect, paid by your wallet.`);
@@ -636,7 +652,7 @@
     const est = estimate(r, side, BigInt(Math.round(amount)) * 1000000n);
     go.disabled = busy || closing;
     go.rdText = busy ? 'Waiting for the block…' : closing ? 'Next round opens in a moment'
-      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(afterTax(est))}` : ''}`;
+      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · net ≈ ${lunc(afterTax(est))}` : ''}`;
   }
 
   function paintStrip() {
@@ -712,7 +728,7 @@
     if (o === 'void') return { t: p.claimed ? 'Refunded' : 'Refund', c: 'void' };
     const won = (o === 'up' && p.up > 0n) || (o === 'down' && p.down > 0n);
     if (!won) return { t: 'Lost', c: 'lost' };
-    return p.claimed ? { t: 'Collected', c: 'done' } : { t: `Won +${lunc(p.payout)}`, c: 'won' };
+    return p.claimed ? { t: 'Collected', c: 'done' } : { t: `Won ${lunc(p.payout)}, net ${lunc(afterTax(BigInt(p.payout)))}`, c: 'won' };
   }
 
   function paintMine() {
@@ -761,7 +777,7 @@
       const est = nextMine.up && !nextMine.down ? estimate({ ...r, up: String(BigInt(r.up) - nextMine.up) }, true, nextMine.up)
         : nextMine.down && !nextMine.up ? estimate({ ...r, down: String(BigInt(r.down) - nextMine.down) }, false, nextMine.down) : null;
       inEl.rdHtml = `<div class="l1"><i></i>You're in<em>${st.t}</em></div>
-        <div class="l2"><b class="${callCls(nextMine)}">${callText(nextMine)}</b>${est ? `<span>win ≈ ${lunc(est)}</span>` : ''}</div>`;
+        <div class="l2"><b class="${callCls(nextMine)}">${callText(nextMine)}</b>${est ? `<span>net ≈ ${lunc(afterTax(est))}</span>` : ''}</div>`;
     }
     paintStrip();
   }
@@ -827,7 +843,7 @@
           <i style="width:${pct}%"></i>
           <span class="w">${esc(who)}${r.pending ? ' <small>confirming</small>' : ''}</span>
           <b>${lunc(amt)}</b>
-          ${me ? `<em>${win ? 'win ≈ ' + lunc(win) : 'waiting for a rival'}</em>` : ''}</div>`;
+          ${me ? `<em>${win ? 'net ≈ ' + lunc(afterTax(win)) : 'waiting for a rival'}</em>` : ''}</div>`;
       }).join('') : `<p class="none">Nobody on ${k === 'up' ? 'UP' : 'DOWN'} yet</p>`;
     });
   }
@@ -1032,7 +1048,7 @@
       const item = p.outcome === 'void'
         ? { kind: 'claim', title: 'Round refunded', body: `${what}: your ${lunc(p.up + p.down)} LUNC is ready to collect, about ${TAX}% less after the network tax.` }
         : won
-          ? { kind: 'win', title: `You won +${lunc(p.payout)} LUNC`, body: `${what} closed ${p.outcome.toUpperCase()}. Collect it on the Markets page.` }
+          ? { kind: 'win', title: `You won ${lunc(p.payout)} LUNC`, body: `${what} closed ${p.outcome.toUpperCase()}. About ${lunc(afterTax(BigInt(p.payout)))} after the ${TAX}% network tax; collect it on the Markets page.` }
           : { kind: 'circ', title: 'Round lost', body: `${what} closed ${p.outcome.toUpperCase()}. Your call: ${callText(p)}.` };
       window.OracleNotify.push({ id: `round:${NET.contract.slice(-6)}:${k}`, link: '/markets', ...item });
     });
