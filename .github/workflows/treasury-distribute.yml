@@ -13,6 +13,15 @@ on:
         description: 'Dry run (print plan without sending transactions)'
         required: false
         default: 'false'
+      force:
+        description: 'Run even if a distribution was sent in the last 5 days'
+        required: false
+        default: 'false'
+
+# One run at a time, never cancelled mid-batch.
+concurrency:
+  group: treasury-distribute
+  cancel-in-progress: false
 
 jobs:
   distribute:
@@ -36,7 +45,17 @@ jobs:
         env:
           TREASURY_MNEMONIC: ${{ secrets.TREASURY_MNEMONIC_V2 }}
           DRY_RUN: ${{ inputs.dry_run }}
+          FORCE: ${{ inputs.force }}
         run: node scripts/treasury-distribute.js
+
+      - name: Keep the result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: distribution-result-${{ github.run_id }}
+          path: distribution-result.json
+          if-no-files-found: ignore
+          retention-days: 400
 
       - name: Log completion
         if: always()

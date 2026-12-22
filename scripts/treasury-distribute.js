@@ -116,14 +116,69 @@ async function sendTokens(privateKey, publicKey, fromAddr, toAddr, amountUluna, 
   const sig = Buffer.from(secp256k1.sign(createHash('sha256').update(signDocP).digest(), privateKey));
   const txRawP = Buffer.concat([encodeField(1,2,txBodyP),encodeField(2,2,authInfoP),encodeField(3,2,sig)]);
 
-  const res  = await safeFetch(`${LCD_URL}/cosmos/tx/v1beta1/txs`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tx_bytes: txRawP.toString('base64'), mode: 'BROADCAST_MODE_SYNC' }),
-  });
-  const data = await res.json();
-  const code = data?.tx_response?.code ?? data?.code ?? 0;
-  if (code !== 0) throw new Error('TX failed: ' + (data?.tx_response?.raw_log || JSON.stringify(data)));
-  return data?.tx_response?.txhash || data?.txhash;
+  let res;
+  try {
+    res = await safeFetch(`${LCD_URL}/cosmos/tx/v1beta1/txs`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tx_bytes: txRawP.toString('base64'), mode: 'BROADCAST_MODE_SYNC' }),
+    });
+  } catch (e) { throw new UnknownOutcome(`broadcast: ${e.message}`); }
+  // Синхронная рассылка отвечает только о проверке в мемпуле (CheckTx), а не
+  // о блоке. Раньше пустой ответ без code читался как успех. Теперь нужен
+  // валидный ответ с явным code 0 и хешем; попадание в блок проверяет
+  // confirmTx() ниже.
+  // Явный отказ (tx_response с ненулевым code) - транзакции точно нет, номер
+  // не израсходован. Всё остальное (обрыв, не-JSON, нет code или хеша) -
+  // исход неизвестен: транзакция могла уйти в мемпул.
+  let data;
+  try { data = await res.json(); } catch { throw new UnknownOutcome(`broadcast: non-JSON response, HTTP ${res.status}`); }
+  const tr = data?.tx_response;
+  if (tr && typeof tr.code === 'number' && tr.code !== 0) throw new Error(`broadcast rejected, code ${tr.code}: ${tr.raw_log || ''}`);
+  if (!res.ok || !tr || tr.code !== 0) throw new UnknownOutcome(`broadcast: unusable response, HTTP ${res.status}: ${JSON.stringify(data).slice(0, 200)}`);
+  if (!/^[0-9A-F]{64}$/i.test(tr.txhash || '')) throw new UnknownOutcome(`broadcast: bad txhash ${tr.txhash}`);
+  return tr.txhash.toUpperCase();
+}
+
+class UnknownOutcome extends Error {}
+
+// Ждём транзакцию в блоке. Возвращает высоту, итоговый code и сколько
+// реально пришло получателю (событие coin_received). Не нашли за отведённое
+// время - исход неизвестен: дальше не шлём, сначала сверка.
+async function confirmTx(hash, toAddr, timeoutMs = 120000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    await new Promise(r => setTimeout(r, 4000));
+    let r;
+    try { r = await safeFetch(`${LCD_URL}/cosmos/tx/v1beta1/txs/${hash}`); } catch { continue; }
+    if (r.status === 404 || r.status === 400) continue;      // ещё не в блоке
+    if (!r.ok) continue;
+    let j; try { j = await r.json(); } catch { continue; }
+    const tr = j?.tx_response;
+    if (!tr) continue;
+    let credited = 0n;
+    for (const ev of tr.events || []) {
+      if (ev.type !== 'coin_received') continue;
+      const a = Object.fromEntries((ev.attributes || []).map(x => [x.key, x.value]));
+      if (a.receiver === toAddr && /^\d+uluna$/.test(a.amount || '')) credited += BigInt(a.amount.slice(0, -5));
+    }
+    return { height: Number(tr.height), code: tr.code, log: tr.raw_log || '', credited };
+  }
+  throw new UnknownOutcome(`${hash} not found in a block after ${Math.round(timeoutMs / 1000)} s`);
+}
+
+// Защита от повторного и параллельного запуска: если казна уже рассылала
+// "Treasury: ..." за последние 5 суток, второй прогон отказывается, пока не
+// передан FORCE=1. Иначе перезапуск после частичного сбоя заново делил бы
+// остаток 25/15/50/10, и уже получившие доли получали бы ещё раз.
+async function recentDistribution(addr) {
+  const q = encodeURIComponent(`message.sender='${addr}'`);
+  const r = await safeFetch(`${LCD_URL}/cosmos/tx/v1beta1/txs?query=${q}&pagination.limit=20&order_by=ORDER_BY_DESC`);
+  if (!r.ok) throw new Error(`history check failed, HTTP ${r.status}: refusing to run blind`);
+  const j = await r.json();
+  const since = Date.now() - 5 * 86400e3;
+  return (j.tx_responses || []).filter(t => Date.parse(t.timestamp) >= since
+    && String(t.tx?.body?.memo || '').startsWith('Treasury:'))
+    .map(t => ({ hash: t.txhash, height: t.height, memo: t.tx.body.memo, code: t.code }));
 }
 
 async function run() {
@@ -204,38 +259,81 @@ async function run() {
     process.exit(0);
   }
 
-  // Fetch account ONCE up front. sendTokens needs accountNumber + sequence;
-  // we increment sequence manually per tx (BROADCAST_MODE_SYNC returns before
-  // the node updates sequence, so re-reading it between sends is unreliable).
+  const FORCE = /^(1|true|yes)$/i.test(process.env.FORCE || '');
+  const prior = await recentDistribution(sender);
+  if (prior.length && !FORCE) {
+    console.error('\nTreasury already sent distribution transfers in the last 5 days:');
+    for (const p of prior) console.error(`  ${p.height} ${p.hash} code ${p.code} "${p.memo}"`);
+    console.error('Reconcile them first; rerun with FORCE=1 only if this run is meant to happen.');
+    process.exit(1);
+  }
+
+  // Fetch account ONCE up front. sendTokens needs accountNumber + sequence.
+  // The sequence advances only once a tx is in a block (whatever its code);
+  // a tx rejected at broadcast does not consume it.
   const accRes = await safeFetch(`${LCD_URL}/cosmos/auth/v1beta1/accounts/${sender}`);
   const acct   = (await accRes.json())?.account || {};
   const accountNumber = parseInt(acct.account_number || '0');
   let   sequence      = parseInt(acct.sequence || '0');
   console.log(`Account #${accountNumber}, starting sequence ${sequence}`);
 
-  let ok = 0;
+  const runTag = new Date().toISOString().slice(0, 10);
+  const results = [];
+  let ok = 0, unknown = null;
   const failed = [];
   for (const key of ORDER) {
     const to = WALLETS[key];
     const amount = amounts[key];
     if (!amount || amount <= 0) continue;
+    const row = { key, to, amount: String(amount), expected_net: String(amount - Math.ceil(amount * rate)) };
+    results.push(row);
     console.log(`\nSending ${(amount/1_000_000).toLocaleString()} LUNC → ${key} (seq ${sequence})...`);
+    let hash;
     try {
-      const txHash = await sendTokens(privateKey, publicKey, sender, to, amount, `Treasury: ${key} ${DISTRIBUTION[key]*100}%`, accountNumber, sequence);
-      console.log(`  OK: ${txHash}`);
-      ok++;
-      sequence++;   // advance for next tx (only on success)
-    } catch(e) {
-      console.error(`  FAILED: ${e.message}`);
+      hash = await sendTokens(privateKey, publicKey, sender, to, amount, `Treasury: ${key} ${DISTRIBUTION[key]*100}% ${runTag}`, accountNumber, sequence);
+      row.hash = hash;
+    } catch (e) {
+      if (e instanceof UnknownOutcome) {
+        console.error(`  UNKNOWN: ${e.message}`);
+        row.status = 'unknown'; unknown = `${key}: no usable broadcast response`;
+        break;
+      }
+      // Rejected before a block: sequence not consumed, the next transfer can go.
+      console.error(`  REJECTED: ${e.message}`);
+      row.status = 'rejected'; row.error = e.message;
       failed.push(`${key}: ${e.message}`);
+      continue;
     }
-    await new Promise(r => setTimeout(r, 6000));
+    try {
+      const c = await confirmTx(hash, to);
+      sequence++;   // in a block: consumed whatever the code
+      row.height = c.height; row.code = c.code; row.credited = String(c.credited);
+      if (c.code !== 0) {
+        console.error(`  FAILED in block ${c.height}, code ${c.code}: ${c.log}`);
+        row.status = 'failed'; failed.push(`${key}: code ${c.code} ${hash}`);
+      } else if (c.credited <= 0n) {
+        console.error(`  INCLUDED but no credit to ${to} found in ${hash}`);
+        row.status = 'no_credit'; failed.push(`${key}: no credit seen ${hash}`);
+      } else {
+        console.log(`  OK: ${hash} block ${c.height}, credited ${(Number(c.credited)/1e6).toLocaleString()} LUNC`);
+        row.status = 'ok'; ok++;
+      }
+    } catch (e) {
+      if (!(e instanceof UnknownOutcome)) throw e;
+      console.error(`  UNKNOWN: ${e.message}`);
+      row.status = 'unknown'; unknown = `${key}: ${hash}`;
+      break;   // outcome unknown: stop the batch, reconcile before anything else
+    }
   }
-  console.log(`\n=== Done: ${ok}/4 successful ===`);
+  const summary = { run: new Date().toISOString(), balance: String(balance), distributable: String(distributable), tax_rate: rate, results };
+  try { (await import('fs')).writeFileSync('distribution-result.json', JSON.stringify(summary, null, 2)); } catch {}
+  console.log('\nRESULT ' + JSON.stringify(summary));
+  console.log(`\n=== Done: ${ok}/${Object.values(amounts).filter(x => x > 0).length} confirmed ===`);
 
-  // Раньше здесь скрипт молча заканчивался успехом даже при провалах, и
-  // Actions три месяца показывал зелёные галочки поверх непрошедших выплат
-  // разработке. Теперь неудача видна сразу.
+  if (unknown) {
+    console.error(`\nStopped: outcome unknown for ${unknown}. Check it on chain before any rerun.`);
+    process.exit(1);
+  }
   if (failed.length) {
     console.error(`\n${failed.length} transfer(s) failed:`);
     for (const f of failed) console.error('  ' + f);
