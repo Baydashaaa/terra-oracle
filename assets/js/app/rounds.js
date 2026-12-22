@@ -432,7 +432,7 @@
     });
     el.addEventListener('click', (e) => {
       if (e.target.closest('.rd-collect')) collect();
-      if (e.target.closest('.rd-how')) { midTab = 'rules'; paintTabs(); el.querySelector('.rd-mid').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+      if (e.target.closest('.rd-how')) { midTab = 'rules'; paintTabs(); el.querySelector('.rd-mid').scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); }
     });
     paintHead();
   }
@@ -586,8 +586,16 @@
       const me = wallet() && (positions[asset] || []).some((p) => p.epoch === e2) ? ' me' : '';
       return `<button type="button" class="p next${k === ahead ? ' sel' : ''}${me}" data-k="${k}" aria-pressed="${k === ahead}">${hm(e2 * R())}</button>`;
     };
-    host.innerHTML = list.map(pill).join('')
+    const html = list.map(pill).join('')
       + `<span class="p now"><i></i>Live ${hm(e0 * R())}</span>` + fut(1) + fut(2);
+    if (host.innerHTML === html) return;
+    host.innerHTML = html;
+    // На телефоне полоса листается вбок: держим Live в поле зрения, двигая
+    // только саму полосу. scrollIntoView тут нельзя - он двигает и страницу.
+    if (host.scrollWidth > host.clientWidth) {
+      const now = host.querySelector('.p.now');
+      if (now) host.scrollLeft = Math.max(0, now.offsetLeft - host.offsetLeft - 8);
+    }
   }
 
   /** Позиции кошелька плюс неподтверждённые, по раундам, новые первыми. */
@@ -1051,7 +1059,7 @@
       // одного рынка - тогда раунды не видны.
       if (typeof window.closeMarketCreate === 'function') window.closeMarketCreate();
       if (typeof openMarketId !== 'undefined' && openMarketId !== null && typeof renderMarkets === 'function') renderMarkets(false);
-      setTimeout(() => { const el = document.getElementById('rd'); if (el) el.scrollIntoView({ block: 'start', behavior: REDUCED ? 'auto' : 'smooth' }); }, 300);
+      setTimeout(() => { const el = document.getElementById('rd'); if (el) el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' }); }, 300);
     };
     sec.addEventListener('click', (e) => {
       const sideBtn = e.target.closest('.rdc-act button[data-s]');
@@ -1123,7 +1131,7 @@
     select(a);
     expand(true);
     const el = document.getElementById('rd');
-    if (el) el.scrollIntoView({ block: 'start', behavior: REDUCED ? 'auto' : 'smooth' });
+    if (el) el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' });
   };
   window._rounds = { refresh, refreshMine, rounds, open: openRound, get state() { return state; } };
 })();

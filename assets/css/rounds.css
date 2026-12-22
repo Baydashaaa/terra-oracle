@@ -403,3 +403,21 @@
   #page-markets .rd-bottom .rd-hist-t .tr .k{grid-column:1 / -1;grid-row:2}
   #page-markets .rd-bottom .rd-hist-t .tr.th{display:none}
 }
+
+/* ---- экран раунда не шире экрана ----
+   Колонка 1fr = minmax(auto,1fr): полоса раундов (nowrap) растягивала её до
+   своей длины, и на телефоне блок графика выезжал за экран, а страница
+   начинала ездить вбок. Колонки и коробки теперь могут сжиматься до 0,
+   полоса листается внутри себя, график обрезается по своей рамке. */
+#page-markets .rd{min-width:0;max-width:100%}
+#page-markets .rd-main > *,#page-markets .rd-box,#page-markets .rd-plot > *{min-width:0}
+#page-markets .rd-strip{max-width:100%;overscroll-behavior-x:contain}
+#page-markets .rd-chart{overflow:clip;overflow-clip-margin:8px;touch-action:pan-y}
+@container rd (max-width:820px){#page-markets .rd-main{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1100px){#page-markets .rd-main{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){
+  #page-markets .rd-head{flex-wrap:wrap;row-gap:10px}
+  #page-markets .rd-head .rd-live{margin-left:0;white-space:normal}
+  #page-markets .rd-figs > div{min-width:0}
+  #page-markets .rd-figs b{overflow-wrap:anywhere}
+}
