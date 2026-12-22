@@ -421,3 +421,8 @@
   #page-markets .rd-figs > div{min-width:0}
   #page-markets .rd-figs b{overflow-wrap:anywhere}
 }
+
+/* Живые панели меняются каждую секунду: браузер не берёт их строки якорем
+   прокрутки, иначе на телефоне страница подёргивается после свайпа. */
+#page-markets .rd-book-g .rows,#page-markets .rd-act,#page-markets .rd-trades,#page-markets .rd-hist-t,
+#page-markets .rd-strip,#page-markets .rd-clock,#page-markets .rd-in,#page-markets .rd-call{overflow-anchor:none}

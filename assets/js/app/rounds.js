@@ -11,6 +11,24 @@
  */
 (function () {
   'use strict';
+  // Панели раундов перерисовываются каждую секунду. Запись того же HTML всё
+  // равно пересоздаёт узлы, а если среди них был якорь прокрутки браузера,
+  // страница на телефоне подёргивается и «сама доезжает» после свайпа.
+  // rdHtml пишет только когда разметка правда изменилась.
+  if (!('rdHtml' in Element.prototype)) {
+    Object.defineProperty(Element.prototype, 'rdHtml', {
+      configurable: true,
+      set(v) { if (this.__rdh !== v) { this.__rdh = v; this.innerHTML = v; } },
+      get() { return this.innerHTML; },
+    });
+    // то же для текста: таймеры и цены пишутся 4 раза в секунду
+    Object.defineProperty(Element.prototype, 'rdText', {
+      configurable: true,
+      set(v) { v = v == null ? '' : String(v); if (this.textContent !== v) this.textContent = v; },
+      get() { return this.textContent; },
+    });
+  }
+
 
   const NET = (typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET)
     ? { contract: 'terra1dq50n8a6dg76hnj46t056xjtx4evmfdctyxjh2w2f6m0kuskh00qxzy84t', houseMax: 500,
@@ -239,10 +257,10 @@
       const a = card.dataset.a;
       const lock = lockOf(a), p = priceOf(a);
       const tEl = card.querySelector('.t');
-      tEl.textContent = lock ? fmtUsd(lock) : state === 'loading' ? '' : '-';
+      tEl.rdText = lock ? fmtUsd(lock) : state === 'loading' ? '' : '-';
       tEl.classList.toggle('sk', !lock && state === 'loading');
       const c = card.querySelector('.c');
-      c.textContent = p == null ? '' : fmtUsd(p);
+      c.rdText = p == null ? '' : fmtUsd(p);
       c.classList.toggle('sk', p == null);
       card.querySelector('.rdc-sp').classList.toggle('sk', !(live() && live().feeds[a] && live().feeds[a].pts.length > 1));
       card.classList.toggle('is-up', !!(lock && p && p > lock));
@@ -251,8 +269,8 @@
       if (pu) {
         const r = nextRound(a), u = Number(r.up), d = Number(r.down);
         const pc = u + d ? Math.round((u / (u + d)) * 100) : 50;
-        pu.textContent = pc + '%';
-        card.querySelector('.pd').textContent = (100 - pc) + '%';
+        pu.rdText = pc + '%';
+        card.querySelector('.pd').rdText = (100 - pc) + '%';
       }
       const [m, s] = mmss((epochNow() + 1) * R() - now());
       const lEl = card.querySelector('.tl');
@@ -444,7 +462,7 @@
     if (!el) return;
     el.classList.toggle('open', expanded);
     const t = el.querySelector('.rd-toggle');
-    t.textContent = expanded ? 'Hide' : 'Open rounds';
+    t.rdText = expanded ? 'Hide' : 'Open rounds';
     t.setAttribute('aria-expanded', String(expanded));
     el.querySelectorAll('.rdc').forEach((x) => x.setAttribute('aria-pressed', String(expanded && x.dataset.a === asset)));
     if (expanded) { paintHead(); paintBet(); paintStrip(); paintMine(); paintBook(); loadBook(); }
@@ -472,6 +490,7 @@
     document.querySelectorAll('#rd .rdc').forEach((x) => x.setAttribute('aria-pressed', String(expanded && x.dataset.a === a)));
     const el = document.getElementById('rd');
     if (el) el.querySelector('.rd-strip').innerHTML = '';
+    if (el) el.querySelectorAll('.rd-book-g .rows, .rd-act, .rd-trades').forEach((n) => { n.__rdh = undefined; });
     paintHead(); paintBet(); paintStrip();
     book = null; paintBook(); loadBook();
   }
@@ -481,9 +500,9 @@
     if (!el) return;
     const a = A(asset);
     el.querySelector('.rd-head .ic').innerHTML = coin(a.id, 44);
-    el.querySelector('.rd-head h3').textContent = `${a.name} Up or Down · 5 min`;
+    el.querySelector('.rd-head h3').rdText = `${a.name} Up or Down · 5 min`;
     const e0 = epochNow();
-    el.querySelector('.range').textContent = `${hm(e0 * R())} - ${hm((e0 + 1) * R())}`;
+    el.querySelector('.range').rdText = `${hm(e0 * R())} - ${hm((e0 + 1) * R())}`;
   }
 
   function paintChips() {
@@ -493,7 +512,7 @@
     // Пресеты как у рынков, одинаковые на тестнете и mainnet.
     const base = [10000, 50000, 200000, 500000];
     const r = betRound(asset);
-    host.innerHTML = base.filter((v) => v >= min && v <= max).map((v) => {
+    host.rdHtml = base.filter((v) => v >= min && v <= max).map((v) => {
       const amtU = BigInt(v) * 1000000n;
       const est = side === null ? null : estimate(r, side, amtU);
       return `<button type="button" data-v="${v}" aria-pressed="${amount === v}">
@@ -508,19 +527,19 @@
     const u = Number(r.up), d = Number(r.down);
     el.querySelectorAll('.rd-when button').forEach((b) => {
       const k = Number(b.dataset.k), e2 = epochNow() + k;
-      b.textContent = `${k === 1 ? 'Next' : 'After'} · ${hm(e2 * R())}`;
+      b.rdText = `${k === 1 ? 'Next' : 'After'} · ${hm(e2 * R())}`;
       b.setAttribute('aria-pressed', String(k === ahead));
     });
     const p = u + d ? Math.round((u / (u + d)) * 100) : 50;
     const [up, dn] = el.querySelectorAll('.rd-sides button');
     up.setAttribute('aria-pressed', String(side === true));
     dn.setAttribute('aria-pressed', String(side === false));
-    up.querySelector('.p').textContent = p + '%';
-    dn.querySelector('.p').textContent = (100 - p) + '%';
-    el.querySelector('.nrange').textContent = `${hm(r.epoch * R())} - ${hm((r.epoch + 1) * R())}`;
+    up.querySelector('.p').rdText = p + '%';
+    dn.querySelector('.p').rdText = (100 - p) + '%';
+    el.querySelector('.nrange').rdText = `${hm(r.epoch * R())} - ${hm((r.epoch + 1) * R())}`;
     const [cm, cs] = mmss(r.epoch * R() - now());
-    el.querySelector('.ncd').textContent = `closes in ${cm}:${cs}`;
-    el.querySelector('.rd-pool').innerHTML = `<span>UP pool <b>${lunc(r.up)}</b></span><span>DOWN pool <b>${lunc(r.down)}</b></span>`;
+    el.querySelector('.ncd').rdText = `closes in ${cm}:${cs}`;
+    el.querySelector('.rd-pool').rdHtml = `<span>UP pool <b>${lunc(r.up)}</b></span><span>DOWN pool <b>${lunc(r.down)}</b></span>`;
     // Одна сторона пустая - казна закроет её за минуту до старта.
     const empty = u && !d ? 'DOWN' : d && !u ? 'UP' : !u && !d ? 'the other side' : '';
     const houseAt = hm(r.epoch * R() - 60);  // за минуту до старта этого раунда
@@ -530,7 +549,7 @@
     const otherEmpty = side !== null && (side ? !d : !u);
     const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU) : null;
     const noHouse = otherEmpty && mineU > 0n && cover === 0n;
-    el.querySelector('.rd-house').textContent = noHouse
+    el.querySelector('.rd-house').rdText = noHouse
       ? `Nobody on ${empty} yet. The house takes at least half of a side or stays out, and right now it can't cover ${lunc(mineU)} LUNC. Unless someone predicts ${empty}, this round refunds.`
       : cover
       ? `Nobody on ${empty} yet. At ${houseAt} the house takes it with about ${lunc(cover)} LUNC against ${lunc(mineU)} on ${side ? 'UP' : 'DOWN'}.`
@@ -541,7 +560,7 @@
     // What the player pays and gets back, before signing: gross and net of the
     // network tax, the refund case, and gas apart (Nans review, 22 Dec).
     const costEl = el.querySelector('.rd-cost');
-    if (side === null || !amount) costEl.textContent = '';
+    if (side === null || !amount) costEl.rdText = '';
     else {
       const stakeU = BigInt(Math.round(amount)) * 1000000n;
       const winU = estimate(r, side, stakeU);
@@ -549,7 +568,7 @@
       if (winU) parts.push(`If you win: about ${lunc(winU)} LUNC, ${lunc(afterTax(winU))} after the ${TAX}% network tax.`);
       parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax).`);
       parts.push(`Gas: about ${lunc(GAS_PREDICT_U)} LUNC to predict and ${lunc(GAS_COLLECT_U)} to collect, paid by your wallet.`);
-      costEl.textContent = parts.join(' ');
+      costEl.rdText = parts.join(' ');
     }
     paintChips();
 
@@ -557,14 +576,14 @@
     const min = Number(C().min_bet) / 1e6, max = Number(C().max_bet) / 1e6;
     const closing = r.epoch * R() - now() < 10;
     go.className = 'rd-go' + (side === true ? ' up' : side === false ? ' dn' : '');
-    if (side === null) { go.disabled = true; go.textContent = 'Pick UP or DOWN'; return; }
-    if (!amount) { go.disabled = true; go.textContent = 'Choose an amount'; return; }
+    if (side === null) { go.disabled = true; go.rdText = 'Pick UP or DOWN'; return; }
+    if (!amount) { go.disabled = true; go.rdText = 'Choose an amount'; return; }
     if (amount < min || amount > max) {
-      go.disabled = true; go.textContent = `${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')} LUNC per side`; return;
+      go.disabled = true; go.rdText = `${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')} LUNC per side`; return;
     }
     const est = estimate(r, side, BigInt(Math.round(amount)) * 1000000n);
     go.disabled = busy || closing;
-    go.textContent = busy ? 'Waiting for the block…' : closing ? 'Next round opens in a moment'
+    go.rdText = busy ? 'Waiting for the block…' : closing ? 'Next round opens in a moment'
       : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(afterTax(est))}` : ''}`;
   }
 
@@ -652,15 +671,15 @@
     hist.hidden = !mine.length;
     const isOpen = (p) => p.pending || ['accepting', 'live', 'closing'].includes(p.outcome);
     const openL = mine.filter(isOpen), histL = mine.filter((p) => !isOpen(p));
-    el.querySelector('.n-open').textContent = openL.length || '';
-    el.querySelector('.n-hist').textContent = histL.length || '';
+    el.querySelector('.n-open').rdText = openL.length || '';
+    el.querySelector('.n-hist').rdText = histL.length || '';
     const shown = (botTab === 'open' ? openL : histL).slice(0, 10);
 
     // Таблица по всем активам.
     const total = mine.filter((p) => !p.claimed && Number(p.payout) > 0).reduce((s2, p) => s2 + Number(p.payout), 0);
-    el.querySelector('.rd-hist-sum').innerHTML = total
+    el.querySelector('.rd-hist-sum').rdHtml = total
       ? `<button type="button" class="rd-collect">Collect ${lunc(total)} LUNC</button>` : '';
-    el.querySelector('.rd-hist-t').innerHTML = shown.length ? `<div class="tr th" role="row"><span>Round</span><span>Your call</span><span>Result</span></div>`
+    el.querySelector('.rd-hist-t').rdHtml = shown.length ? `<div class="tr th" role="row"><span>Round</span><span>Your call</span><span>Result</span></div>`
       + shown.map((p) => {
         const st = status(p);
         return `<div class="tr" role="row">
@@ -677,7 +696,7 @@
     if (liveMine) {
       const st = status(liveMine);
       call.className = 'rd-call ' + st.c;
-      call.innerHTML = `<span>Your call</span><b class="${callCls(liveMine)}">${callText(liveMine)}</b><em>${st.t}</em>`;
+      call.rdHtml = `<span>Your call</span><b class="${callCls(liveMine)}">${callText(liveMine)}</b><em>${st.t}</em>`;
     }
 
     // Карточка в панели прогноза: ты уже в следующем раунде.
@@ -689,7 +708,7 @@
       const st = status(nextMine);
       const est = nextMine.up && !nextMine.down ? estimate({ ...r, up: String(BigInt(r.up) - nextMine.up) }, true, nextMine.up)
         : nextMine.down && !nextMine.up ? estimate({ ...r, down: String(BigInt(r.down) - nextMine.down) }, false, nextMine.down) : null;
-      inEl.innerHTML = `<div class="l1"><i></i>You're in<em>${st.t}</em></div>
+      inEl.rdHtml = `<div class="l1"><i></i>You're in<em>${st.t}</em></div>
         <div class="l2"><b class="${callCls(nextMine)}">${callText(nextMine)}</b>${est ? `<span>win ≈ ${lunc(est)}</span>` : ''}</div>`;
     }
     paintStrip();
@@ -714,7 +733,7 @@
     const e = bookEpoch();
     el.querySelectorAll('.rd-book-tabs button').forEach((b) => {
       const k = { live: 0, next: 1, after: 2 }[b.dataset.b];
-      b.textContent = `${k === 0 ? 'Live' : k === 1 ? 'Next' : 'After'} ${hm((epochNow() + k) * R())}`;
+      b.rdText = `${k === 0 ? 'Live' : k === 1 ? 'Next' : 'After'} ${hm((epochNow() + k) * R())}`;
       b.setAttribute('aria-pressed', String(b.dataset.b === bookTab));
     });
     const b = book && book.asset === asset && book.epoch === e ? book : { up: [], down: [] };
@@ -743,10 +762,10 @@
       const col = el.querySelector(`.rd-book-g .col.${k === 'up' ? 'up' : 'dn'}`);
       const other = k === 'up' ? tot.down : tot.up;
       const x = pays(tot[k], other);
-      col.querySelector('.tot').textContent = tot[k]
+      col.querySelector('.tot').rdText = tot[k]
         ? `${lunc(tot[k])} LUNC${x ? ` · pays x${x.toFixed(2)}` : ' · no rival yet'}`
         : 'empty';
-      col.querySelector('.rows').innerHTML = rows[k].length ? rows[k].map((r) => {
+      col.querySelector('.rows').rdHtml = rows[k].length ? rows[k].map((r) => {
         const amt = BigInt(r.amount);
         const me = w && r.addr === w;
         const who = me ? 'You' : r.house ? 'House' : (typeof shortAddr === 'function' ? shortAddr(r.addr) : r.addr.slice(0, 10) + '…');
@@ -790,7 +809,7 @@
     if (!host) return;
     const w = wallet();
     const list = recent.filter((x) => x.asset === asset).slice(0, 12);
-    host.innerHTML = list.length ? list.map((x) => {
+    host.rdHtml = list.length ? list.map((x) => {
       const who = w && x.who === w ? 'You' : x.house ? 'House' : (typeof shortAddr === 'function' ? shortAddr(x.who) : x.who.slice(0, 10) + '…');
       return `<div class="r"><span class="w${x.house ? ' house' : ''}${w && x.who === w ? ' me' : ''}">${esc(who)}</span>
         <b class="${x.up ? 'up' : 'dn'}">${x.up ? 'UP' : 'DOWN'} ${lunc(x.amount)}</b>
@@ -805,7 +824,7 @@
     const key = trades.map((t) => t.at).join(',');
     if (host.dataset.k === key) return;
     host.dataset.k = key;
-    host.innerHTML = trades.map((t) => `<span class="${t.up ? 'up' : 'dn'}">+${lunc(t.amount)} ${t.up ? '\u25b2' : '\u25bc'}</span>`).join('');
+    host.rdHtml = trades.map((t) => `<span class="${t.up ? 'up' : 'dn'}">+${lunc(t.amount)} ${t.up ? '\u25b2' : '\u25bc'}</span>`).join('');
   }
 
   // ── график ───────────────────────────────────────────────────────────────
@@ -818,27 +837,27 @@
     const clk = el.querySelector('.rd-clock');
     if (clk.dataset.v !== m + s) {
       clk.dataset.v = m + s;
-      clk.querySelector('.mm').innerHTML = digits(m);
-      clk.querySelector('.ss').innerHTML = digits(s);
+      clk.querySelector('.mm').rdHtml = digits(m);
+      clk.querySelector('.ss').rdHtml = digits(s);
     }
     clk.classList.toggle('hot', t1 - now() < 30);
     const lock = lockOf(asset);
     const lr = liveRound(asset);
     const lockEl = el.querySelector('.lock');
-    lockEl.textContent = lock ? fmtUsd(lock) : state === 'loading' ? '' : '-';
+    lockEl.rdText = lock ? fmtUsd(lock) : state === 'loading' ? '' : '-';
     lockEl.classList.toggle('sk', !lock && state === 'loading');
-    el.querySelector('.lsub').textContent = lock ? ''
+    el.querySelector('.lsub').rdText = lock ? ''
       : state === 'down' ? `Contract not reachable (${lastErr}), retrying` : lr && lr.outcome === 'void' ? 'No start price - this round refunds'
         : state === 'loading' ? 'Loading' : 'Set at the round start';
     const p = priceOf(asset);
     const curEl = el.querySelector('.cur');
-    curEl.textContent = p == null ? '' : fmtUsd(p);
+    curEl.rdText = p == null ? '' : fmtUsd(p);
     curEl.classList.toggle('sk', p == null);
     const dl = el.querySelector('.dl');
     const upNow = lock && p ? p > lock : null;
     el.classList.toggle('is-up', upNow === true);
     el.classList.toggle('is-dn', upNow === false);
-    dl.textContent = lock && p ? `${p >= lock ? '\u25b2' : '\u25bc'} ${Math.abs(((p - lock) / lock) * 100).toFixed(3)}%` : '';
+    dl.rdText = lock && p ? `${p >= lock ? '\u25b2' : '\u25bc'} ${Math.abs(((p - lock) / lock) * 100).toFixed(3)}%` : '';
 
     // 1m: последние 60 с и запас справа, как у predict.fun - видно каждое
     // движение. 5m: весь раунд. Объявлено до фильтра точек: раньше стояло
@@ -856,9 +875,9 @@
     el.querySelector('.tpill').style.display = show && lock ? '' : 'none';
     const hms = (t) => new Date(t * 1000).toTimeString().slice(0, zoom ? 8 : 5);
     const xs = el.querySelectorAll('.rd-x span');
-    xs[0].textContent = hms(v0); xs[1].textContent = hms((v0 + v1) / 2); xs[2].textContent = hms(Math.min(v1, t1));
+    xs[0].rdText = hms(v0); xs[1].rdText = hms((v0 + v1) / 2); xs[2].rdText = hms(Math.min(v1, t1));
     paintTrades();
-    if (!show) { empty.textContent = 'Waiting for the first price…'; return; }
+    if (!show) { empty.rdText = 'Waiting for the first price…'; return; }
 
     let lo = Infinity, hi = -Infinity;
     pts.forEach((q2) => { lo = Math.min(lo, q2[1]); hi = Math.max(hi, q2[1]); });
@@ -883,7 +902,7 @@
       el.querySelector('.tpill').style.top = (Y(lock) / 1.8) + '%';
     } else tl.style.display = 'none';
     const ys = el.querySelectorAll('.rd-yax span');
-    ys[0].textContent = fmtUsd(hi); ys[1].textContent = fmtUsd((hi + lo) / 2); ys[2].textContent = fmtUsd(lo);
+    ys[0].rdText = fmtUsd(hi); ys[1].rdText = fmtUsd((hi + lo) / 2); ys[2].rdText = fmtUsd(lo);
 
     if (t1 - now() < 0.6 && !el.dataset.flip) {
       el.dataset.flip = '1';
@@ -983,7 +1002,7 @@
     if (!b) return;
     const s = document.createElement('span');
     s.className = 'mkl-bubble ' + (up ? 'y' : 'n');
-    s.textContent = `+${lunc(uluna)} LUNC`;
+    s.rdText = `+${lunc(uluna)} LUNC`;
     s.style.left = '50%';
     b.appendChild(s);
     s.addEventListener('animationend', () => s.remove());
@@ -1022,7 +1041,7 @@
     const w = wallet();
     if (!w) return;
     const btn = document.querySelector('#rd .rd-collect');
-    if (btn) { btn.disabled = true; btn.textContent = 'Confirm in your wallet…'; }
+    if (btn) { btn.disabled = true; btn.rdText = 'Confirm in your wallet…'; }
     try {
       for (const a of ASSETS) {
         const epochs = (positions[a.id] || []).filter((p) => !p.claimed && Number(p.payout) > 0).map((p) => p.epoch);
