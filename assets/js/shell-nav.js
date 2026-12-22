@@ -59,7 +59,6 @@
     // draw попал сюда 20 сентября: без него нижняя панель на телефоне не
     // подсвечивала раздел Draw - viewFromPath возвращал null, и highlight()
     // снимал aria-current со всех пунктов разом.
-    // markets намеренно не подсвечиваем: пункт закрыт, см. таблицу выше
     return null;   // about, profile - пунктов в новом меню нет
   }
 
@@ -118,5 +117,20 @@
   });
 
   addEventListener('popstate', function () { setTimeout(highlight, 0); });
+
+  // Разделы открываются не только из меню: карточки 5-минутных раундов на
+  // главной, ссылки в уведомлениях, глубокие ссылки зовут showPage сами, и
+  // нижняя панель на телефоне оставалась на Home, хотя открыт Markets.
+  // showPage всегда меняет адрес через history, поэтому подсветка следует
+  // за адресом: после любого pushState/replaceState сверяемся заново.
+  ['pushState', 'replaceState'].forEach(function (k) {
+    var orig = history[k];
+    if (typeof orig !== 'function') return;
+    history[k] = function () {
+      var r = orig.apply(this, arguments);
+      setTimeout(highlight, 0);
+      return r;
+    };
+  });
   highlight();
 })();
