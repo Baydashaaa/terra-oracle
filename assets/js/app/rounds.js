@@ -69,19 +69,34 @@
       if (r.ok) { const j = await r.json(); if (j && j.assets) { j._at = Date.now(); HOUSE = j; } }
     } catch (e) { /* прошлый ответ живёт, пока не устарел (houseFresh) */ }
   }
-  // Старый ответ не выдаём за текущий: через минуту без обновления (или если
-  // сам keeper посчитал его больше полутора минут назад) покрытие "неизвестно".
+  // Старый ответ не выдаём за текущий. Срок - ttl, который объявляет keeper
+  // (60 с): и с момента расчёта, и с момента получения. И только в том раунде,
+  // где ответ получен: со сменой раунда меняются бюджет и открытые ставки.
   function houseFresh() {
-    if (!HOUSE || !HOUSE._at || Date.now() - HOUSE._at > 60000) return false;
-    if (HOUSE.as_of && Date.now() / 1000 - HOUSE.as_of > 90) return false;
+    if (!HOUSE || !HOUSE._at) return false;
+    const ttl = Number(HOUSE.ttl) > 0 ? Number(HOUSE.ttl) : 60;
+    if (Date.now() - HOUSE._at > ttl * 1000) return false;
+    if (HOUSE.as_of && Date.now() / 1000 - HOUSE.as_of > ttl) return false;
+    try {
+      if (Math.floor(HOUSE._at / 1000 / R()) !== epochNow()) { loadHouse(); return false; }
+    } catch (e) { return false; }
     return true;
+  }
+  // Казна решает один раз, в минуту перед стартом раунда (keeper: от 75 до 25 с
+  // до старта). Позже новая ставка соперника от казны уже не получит.
+  const HOUSE_DECIDE = 60, HOUSE_LANDED = 45;
+  /** 'before' - решение впереди, 'deciding' - идёт сейчас, 'past' - принято. */
+  function housePhase(r) {
+    const left = r.epoch * R() - now();
+    return left > HOUSE_DECIDE ? 'before' : left > HOUSE_LANDED ? 'deciding' : 'past';
   }
   loadHouse();
   setInterval(loadHouse, 20000);
   /** Сколько казна поставит против стороны mine (uluna) в активе a; 0n - не
    *  поставит, null - неизвестно (нет ответа /house). */
-  function houseCover(a, mine) {
+  function houseCover(a, mine, r) {
     if (!a || !houseFresh() || !HOUSE.assets) return null;   // не знаем актив или ответ устарел
+    if (r) { const ph = housePhase(r); if (ph === 'deciding') return null; if (ph === 'past') return 0n; }
     const h = HOUSE.assets[a];
     if (!h || !h.on || !HOUSE.f || mine <= 0n) return 0n;
     if (HOUSE.defense_max && mine > BigInt(HOUSE.defense_max)) return 0n;
@@ -224,7 +239,7 @@
   function estimate(r, up, amtU) {
     const mine = BigInt(up ? r.up : r.down) + amtU;
     let other = BigInt(up ? r.down : r.up);
-    if (!other) other = houseCover(r.asset, mine) || 0n;
+    if (!other) other = houseCover(r.asset, mine, r) || 0n;
     if (!other || !amtU) return null;
     const fee = BigInt(C().fee_bps);
     return amtU + ((other - (other * fee) / 10000n) * amtU) / mine;
@@ -508,7 +523,7 @@
   /** Largest lone amount (LUNC) the house can still answer on this round,
    *  rounded down to a tidy figure; null when unknown or the house is out. */
   function houseChip(r) {
-    if (!houseFresh() || !HOUSE.assets) return null;
+    if (!houseFresh() || !HOUSE.assets || housePhase(r) !== 'before') return null;
     const h = HOUSE.assets[asset];
     if (!h || !h.on || !h.max_lone) return null;
     let lone = Number(h.max_lone) / 1e6;
@@ -538,8 +553,14 @@
       const amtU = BigInt(v) * 1000000n;
       const est = side === null ? null : estimate(r, side, amtU);
       const tip = v === hc ? ' title="The largest amount the house can match right now"' : '';
+      // the house's share of this side, when it would be the rival
+      let pct = '';
+      if (est && side !== null && !Number(side ? r.down : r.up)) {
+        const mineU = BigInt(side ? r.up : r.down) + amtU, cov = houseCover(r.asset, mineU, r);
+        if (cov) pct = ` · ${Math.floor(Number((cov * 1000n) / mineU)) / 10}%`;
+      }
       return `<button type="button" data-v="${v}" aria-pressed="${amount === v}"${tip}>
-        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Win ' + lunc(est) : side === null ? 'LUNC' : 'Win -'}</small></button>`;
+        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Win ' + lunc(afterTax(est)) + pct : side === null ? 'LUNC' : 'Win -'}</small></button>`;
     }).join('');
   }
 
@@ -570,16 +591,22 @@
     // и тогда раунд без соперника вернёт ставки. Говорим это до ставки.
     const mineU = side === null ? 0n : BigInt(Math.round((side ? u : d) + (amount || 0) * 1e6));
     const otherEmpty = side !== null && (side ? !d : !u);
-    const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU) : null;
+    const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU, r) : null;
+    const phase = housePhase(r);
     const noHouse = otherEmpty && mineU > 0n && cover === 0n;
-    el.querySelector('.rd-house').rdText = noHouse
+    const share = cover ? Math.floor(Number((cover * 1000n) / mineU)) / 10 : 0;
+    const when = ahead === 2 ? `If the book stays like this, at ${houseAt}` : `At ${houseAt}`;
+    el.querySelector('.rd-house').rdText = !empty ? ''
+      : phase === 'past'
+      ? `Nobody on ${empty}. The house made its decision at ${houseAt} and did not take this side. Unless someone predicts ${empty} before the start, this round refunds.`
+      : phase === 'deciding'
+      ? `Nobody on ${empty} yet. The house is deciding right now; the pool will show its stake if it takes the side.`
+      : noHouse
       ? `Nobody on ${empty} yet. The house takes at least half of a side or stays out, and right now it can't cover ${lunc(mineU)} LUNC. Unless someone predicts ${empty}, this round refunds.`
       : cover
-      ? `Nobody on ${empty} yet. At ${houseAt} the house takes it with about ${lunc(cover)} LUNC against ${lunc(mineU)} on ${side ? 'UP' : 'DOWN'}.`
-      : empty
-      ? `Nobody on ${empty} yet. A minute before the start the house may take it; if it doesn't, the round refunds.`
-      : '';
-    el.querySelector('.rd-house').classList.toggle('warn', noHouse);
+      ? `Nobody on ${empty} yet. ${when} the house takes it with about ${lunc(cover)} LUNC against ${lunc(mineU)} on ${side ? 'UP' : 'DOWN'} (${share}% of your side).`
+      : `Nobody on ${empty} yet. A minute before the start the house may take it; if it doesn't, the round refunds.`;
+    el.querySelector('.rd-house').classList.toggle('warn', noHouse || (phase === 'past' && !!empty));
     // What the player pays and gets back, before signing: gross and net of the
     // network tax, the refund case, and gas apart (Nans review, 22 Dec).
     const costEl = el.querySelector('.rd-cost');
@@ -589,7 +616,8 @@
       const winU = estimate(r, side, stakeU);
       const parts = [];
       if (winU) parts.push(`If you win: about ${lunc(winU)} LUNC, ${lunc(afterTax(winU))} after the ${TAX}% network tax.`);
-      parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax).`);
+      const lost = stakeU - afterTax(stakeU) + GAS_PREDICT_U + GAS_COLLECT_U;
+      parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax), so a refund costs you about ${lunc(lost)} LUNC in all, gas included.`);
       parts.push(`Gas: about ${lunc(GAS_PREDICT_U)} LUNC to predict and ${lunc(GAS_COLLECT_U)} to collect, paid by your wallet.`);
       costEl.rdText = parts.join(' ');
     }
