@@ -426,3 +426,21 @@
    прокрутки, иначе на телефоне страница подёргивается после свайпа. */
 #page-markets .rd-book-g .rows,#page-markets .rd-act,#page-markets .rd-trades,#page-markets .rd-hist-t,
 #page-markets .rd-strip,#page-markets .rd-clock,#page-markets .rd-in,#page-markets .rd-call{overflow-anchor:none}
+
+/* ---- телефон: всё по своим местам ----
+   Две цены в одну строку от общего верха, таймер под ними во всю ширину,
+   переключатель 1m/5m над графиком (на графике он закрывал линию),
+   полоса раундов переносится на вторую строку вместо прокрутки вбок. */
+@media (max-width:640px){
+  #page-markets .rd-figs{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px 12px;margin-bottom:14px}
+  #page-markets .rd-figs > div:nth-child(2){align-items:flex-end;text-align:right}
+  #page-markets .rd-figs > .rd-clock{grid-column:1 / -1;justify-self:stretch;display:flex;align-items:center;gap:8px}
+  #page-markets .rd-clock .u{flex:1;flex-direction:row;justify-content:center;align-items:baseline;gap:8px;min-width:0;padding:10px 12px}
+  #page-markets .rd-clock .u b{font-size:26px}
+  #page-markets .rd-clock .colon{padding-top:0}
+  #page-markets .rd-plot{margin-top:44px}
+  #page-markets .rd-win{top:-40px;right:auto;left:0}
+  #page-markets .rd-win button{height:26px;padding:0 12px;font-size:12.5px}
+  #page-markets .rd-strip{flex-wrap:wrap;overflow-x:visible}
+  #page-markets .rd-strip .p{height:32px;padding:0 11px;font-size:13px}
+}
