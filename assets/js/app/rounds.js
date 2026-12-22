@@ -505,18 +505,41 @@
     el.querySelector('.range').rdText = `${hm(e0 * R())} - ${hm((e0 + 1) * R())}`;
   }
 
+  /** Largest lone amount (LUNC) the house can still answer on this round,
+   *  rounded down to a tidy figure; null when unknown or the house is out. */
+  function houseChip(r) {
+    if (!houseFresh() || !HOUSE.assets) return null;
+    const h = HOUSE.assets[asset];
+    if (!h || !h.on || !h.max_lone) return null;
+    let lone = Number(h.max_lone) / 1e6;
+    if (side !== null) {
+      const mineNow = Number(side ? r.up : r.down) / 1e6, otherNow = Number(side ? r.down : r.up);
+      if (otherNow > 0) return null;          // a rival is already there
+      lone -= mineNow;
+    }
+    const step = lone < 10000 ? 500 : lone < 100000 ? 1000 : 5000;
+    const v = Math.floor(lone / step) * step;
+    return v >= Number(C().min_bet) / 1e6 ? v : null;
+  }
+
   function paintChips() {
     const host = document.querySelector('#rd .rd-chips');
     if (!host) return;
     const min = Number(C().min_bet) / 1e6, max = Number(C().max_bet) / 1e6;
     // Пресеты как у рынков, одинаковые на тестнете и mainnet.
-    const base = [10000, 50000, 200000, 500000];
+    let base = [10000, 50000, 200000, 500000];
     const r = betRound(asset);
+    // Первая кнопка - самая крупная одинокая сторона, которой казна ещё
+    // ответит (max_lone из /house), за вычетом того, что на этой стороне уже
+    // стоит. Иначе при пилотных лимитах любая кнопка вела к возврату.
+    const hc = houseChip(r);
+    if (hc && hc < base[0]) base = [hc, ...base.slice(0, 3)];
     host.rdHtml = base.filter((v) => v >= min && v <= max).map((v) => {
       const amtU = BigInt(v) * 1000000n;
       const est = side === null ? null : estimate(r, side, amtU);
-      return `<button type="button" data-v="${v}" aria-pressed="${amount === v}">
-        <b>${v >= 1000 ? v / 1000 + 'K' : v}</b><small>${est ? 'Win ' + lunc(est) : side === null ? 'LUNC' : 'Win -'}</small></button>`;
+      const tip = v === hc ? ' title="The largest amount the house can match right now"' : '';
+      return `<button type="button" data-v="${v}" aria-pressed="${amount === v}"${tip}>
+        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Win ' + lunc(est) : side === null ? 'LUNC' : 'Win -'}</small></button>`;
     }).join('');
   }
 
