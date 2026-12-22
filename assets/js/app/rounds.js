@@ -40,14 +40,24 @@
   let HOUSE = null;
   const TAX = (typeof PROPHECY_TESTNET !== 'undefined' && PROPHECY_TESTNET) ? 0.5 : 1.5;
   async function loadHouse() {
-    try { const r = await fetch(NET.worker + '/house', { cache: 'no-store' }); if (r.ok) HOUSE = await r.json(); } catch (e) { /* остаётся прошлый ответ */ }
+    try {
+      const r = await fetch(NET.worker + '/house', { cache: 'no-store' });
+      if (r.ok) { const j = await r.json(); if (j && j.assets) { j._at = Date.now(); HOUSE = j; } }
+    } catch (e) { /* прошлый ответ живёт, пока не устарел (houseFresh) */ }
+  }
+  // Старый ответ не выдаём за текущий: через минуту без обновления (или если
+  // сам keeper посчитал его больше полутора минут назад) покрытие "неизвестно".
+  function houseFresh() {
+    if (!HOUSE || !HOUSE._at || Date.now() - HOUSE._at > 60000) return false;
+    if (HOUSE.as_of && Date.now() / 1000 - HOUSE.as_of > 90) return false;
+    return true;
   }
   loadHouse();
   setInterval(loadHouse, 20000);
   /** Сколько казна поставит против стороны mine (uluna) в активе a; 0n - не
    *  поставит, null - неизвестно (нет ответа /house). */
   function houseCover(a, mine) {
-    if (!a || !HOUSE || !HOUSE.assets) return null;   // не знаем актив или ответа нет
+    if (!a || !houseFresh() || !HOUSE.assets) return null;   // не знаем актив или ответ устарел
     const h = HOUSE.assets[a];
     if (!h || !h.on || !HOUSE.f || mine <= 0n) return 0n;
     if (HOUSE.defense_max && mine > BigInt(HOUSE.defense_max)) return 0n;
@@ -512,7 +522,7 @@
     const mineU = side === null ? 0n : BigInt(Math.round((side ? u : d) + (amount || 0) * 1e6));
     const otherEmpty = side !== null && (side ? !d : !u);
     const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU) : null;
-    const noHouse = otherEmpty && mineU > 0n && !!HOUSE && cover === 0n;
+    const noHouse = otherEmpty && mineU > 0n && cover === 0n;
     el.querySelector('.rd-house').textContent = noHouse
       ? `Nobody on ${empty} yet. The house takes at least half of a side or stays out, and right now it can't cover ${lunc(mineU)} LUNC. Unless someone predicts ${empty}, this round refunds.`
       : cover
@@ -535,7 +545,7 @@
     const est = estimate(r, side, BigInt(Math.round(amount)) * 1000000n);
     go.disabled = busy || closing;
     go.textContent = busy ? 'Waiting for the block…' : closing ? 'Next round opens in a moment'
-      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(est)}` : ''}`;
+      : `Predict ${side ? 'UP' : 'DOWN'} · ${amount.toLocaleString('en-US')} LUNC${est ? ` · win ≈ ${lunc(est)}, ≈ ${lunc(est - (est * BigInt(Math.round(TAX * 100))) / 10000n)} after ${TAX}% tax, gas extra` : ''}`;
   }
 
   function paintStrip() {
