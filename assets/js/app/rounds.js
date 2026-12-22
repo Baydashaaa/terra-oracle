@@ -105,7 +105,8 @@
     if (amt < minBet) amt = minBet;
     if (amt > mine) amt = mine;
     if (amt > BigInt(h.lim)) amt = BigInt(h.lim);
-    let floor = (mine * BigInt(HOUSE.floor_bps)) / 10000n;
+    // the keeper's floor rounds up: half of an odd amount needs the extra uluna
+    let floor = (mine * BigInt(HOUSE.floor_bps) + 9999n) / 10000n;
     if (floor < minBet) floor = minBet;
     return amt < floor ? 0n : amt;
   }
