@@ -48,7 +48,10 @@ jobs:
       - name: Run treasury distribution
         env:
           TREASURY_MNEMONIC: ${{ secrets.TREASURY_MNEMONIC_V2 }}
-          DRY_RUN: ${{ inputs.dry_run }}
+          # HELD IN DRY RUN (22 Dec 2026, Nans review V4.1): every run, scheduled
+          # or manual, only prints the plan until receipt validation and durable
+          # recovery pass the agreed tests. Remove this line to send again.
+          DRY_RUN: 'true'
           FORCE: ${{ inputs.force }}
           RESUME: ${{ inputs.resume }}
         run: node scripts/treasury-distribute.js
