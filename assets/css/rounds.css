@@ -51,7 +51,7 @@
   color:#3BE38A;background:rgba(59,227,138,.08);border:1px solid rgba(59,227,138,.35)}
 #page-markets .rd-live i{width:8px;height:8px;border-radius:50%;background:#3BE38A;animation:mk2pulse 1.6s ease-in-out infinite}
 
-#page-markets .rd-figs{display:grid;grid-template-columns:auto auto 1fr;gap:28px;align-items:end;margin-bottom:18px}
+#page-markets .rd-figs{display:grid;grid-template-columns:auto auto 1fr;gap:28px;align-items:start;margin-bottom:18px}
 #page-markets .rd-figs > div{display:flex;flex-direction:column;gap:6px;min-width:0}
 #page-markets .rd-figs small{font-size:13px;color:var(--rd-mut)}
 #page-markets .rd-figs b{font-size:28px;font-weight:700;line-height:1;color:var(--rd-txt);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -215,8 +215,8 @@
 
 /* полоса раундов: твои отмечены точкой */
 #page-markets .rd-strip .p.me{position:relative}
-#page-markets .rd-strip .p.me::after{content:"";position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;
-  background:#6E56F8;box-shadow:0 0 0 2px var(--rd-bg)}
+#page-markets .rd-strip .p.me::after{content:"";position:absolute;top:50%;right:6px;margin-top:-4px;width:8px;height:8px;border-radius:50%;
+  background:#8B74FF;box-shadow:none}
 
 /* таблица "Your rounds" */
 #page-markets .rd-hist{margin-top:18px;padding-top:16px;border-top:1px solid var(--rd-line)}
@@ -444,3 +444,10 @@
   #page-markets .rd-strip{flex-wrap:wrap;overflow-x:visible}
   #page-markets .rd-strip .p{height:32px;padding:0 11px;font-size:13px}
 }
+
+/* ---- ровные блоки на десктопе ----
+   стакан не тянется до высоты панели прогноза: пустой стакан был огромной
+   пустой карточкой; цифры цены начинаются от общего верха */
+#page-markets .rd-main > .rd-mid{align-self:start}
+#page-markets .rd-figs > .rd-clock{align-self:center}
+#page-markets .rd-strip .p.me{padding-right:16px}

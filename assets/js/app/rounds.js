@@ -245,7 +245,12 @@
   // Контракт принимает два будущих раунда: следующий и через один.
   const betEpoch = () => epochNow() + ahead;
   const betRound = (a) => roundAt(a, betEpoch());
-  const lockOf = (a) => { const r = liveRound(a); return r && r.lock_price ? Number(r.lock_price) : null; };
+  // Цель показываем только у раунда, который правда разыгрывается (обе
+  // стороны не пустые). Тик кипера ставит цену старта и пустому раунду на
+  // стыке, и сайт до конца этих 5 минут показывал «Target» раунда, в котором
+  // никого нет и который просто вернётся.
+  const plays = (r) => !!r && BigInt(r.up || 0) > 0n && BigInt(r.down || 0) > 0n;
+  const lockOf = (a) => { const r = liveRound(a); return r && r.lock_price && plays(r) ? Number(r.lock_price) : null; };
   const priceOf = (a) => { const f = live() && live().feeds[a]; return f && f.last != null ? f.last : null; };
 
   /** Выплата при победе. Пустую сторону за минуту до старта казна закрывает
@@ -576,7 +581,7 @@
         if (cov) pct = ` · ${Math.floor(Number((cov * 1000n) / mineU)) / 10}%`;
       }
       return `<button type="button" data-v="${v}" aria-pressed="${amount === v}"${tip}>
-        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Net ' + lunc(afterTax(est)) + pct : side === null ? 'LUNC' : 'Net -'}</small></button>`;
+        <b>${v >= 1000 ? (v / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'K' : v}</b><small>${est ? 'Net ' + lunc(afterTax(est)) + pct : 'LUNC'}</small></button>`;
     }).join('');
   }
 
@@ -668,7 +673,8 @@
     const host = document.querySelector('#rd .rd-strip');
     if (!host) return;
     const e0 = epochNow();
-    const list = (rounds[asset] || []).filter((r) => r.epoch < e0).slice(0, 4).reverse();
+    // только раунды за последний час: старые пустые раунды дня назад не к месту рядом с Live
+    const list = (rounds[asset] || []).filter((r) => r.epoch < e0 && r.epoch >= e0 - 12).slice(0, 4).reverse();
     const pill = (r) => {
       const o = r.outcome;
       const cls = o === 'up' ? 'up' : o === 'down' ? 'dn' : o === 'void' ? 'void' : 'wait';
@@ -926,7 +932,9 @@
     lockEl.classList.toggle('sk', !lock && state === 'loading');
     el.querySelector('.lsub').rdText = lock ? ''
       : state === 'down' ? `Contract not reachable (${lastErr}), retrying` : lr && lr.outcome === 'void' ? 'No start price - this round refunds'
-        : state === 'loading' ? 'Loading' : 'Set at the round start';
+        : state === 'loading' ? 'Loading'
+        : lr && (BigInt(lr.up || 0) > 0n || BigInt(lr.down || 0) > 0n) ? 'One side only - this round refunds'
+        : 'Nobody in this round';
     const p = priceOf(asset);
     const curEl = el.querySelector('.cur');
     curEl.rdText = p == null ? '' : fmtUsd(p);
