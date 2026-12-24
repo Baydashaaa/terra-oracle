@@ -35,7 +35,7 @@
 
 html.act-lock{overflow:hidden}
 .act-modal{
-  position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;
+  position:fixed;inset:0;z-index:1000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;
   background:rgba(5,4,15,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
 }
 .act-modal[hidden]{display:none}
@@ -62,3 +62,4 @@ html.act-lock{overflow:hidden}
 .act-chips button:hover{color:var(--ink,#fff)}
 .act-chips button.on{background:rgba(124,58,237,.9);border-color:transparent;color:#fff}
 .act-dialog .act-all{overflow-y:auto;margin:0;padding:0 4px 0 0;flex:1;min-height:120px}
+@media (max-width:520px){ .act-modal{padding:10px} .act-dialog{padding:14px 12px 10px;max-height:88vh} }
