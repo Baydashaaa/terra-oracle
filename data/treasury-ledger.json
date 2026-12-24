@@ -12,5 +12,8 @@
       "note": "contract fee withdrawal, 17 Dec 2026, height 31762960"
     }
   ],
-  "batches": []
+  "batches": [],
+  "storage_checks": [
+    "2026-12-24T09:30:55.503Z run 51556040691"
+  ]
 }
