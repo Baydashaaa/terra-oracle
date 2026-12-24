@@ -1,4 +1,28 @@
-/* Recent activity: clickable rows + "View all activity" modal */
+/* Recent activity: clickable rows + "View all activity" modal.
+   Row: icon | title, side tag, amount / who or how many, time */
+.acts li{padding:11px 4px}
+.acts i.ico{display:grid;place-items:center;border-radius:50%}
+.acts i.ico .coin{display:block;width:30px;height:30px}
+.act-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.act-l{display:flex;align-items:center;gap:7px;min-width:0}
+.act-l b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;line-height:1.25;color:#f0f1ff}
+.act-l strong{margin-left:auto;flex:none;padding-left:4px;font:600 12px/1.25 var(--dis);color:#e3e7fb;white-space:nowrap}
+.act-l strong.up{color:#4ade80}
+.act-l em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:normal;font-size:11.5px;line-height:1.3;color:#aab3da}
+.act-l time{margin-left:auto;flex:none;padding-left:4px;font-size:11.5px;line-height:1.3;color:#8f99c4;white-space:nowrap}
+.act-tag{flex:none;padding:2px 6px;border-radius:5px;font:700 10px/1.25 var(--dis);letter-spacing:.03em;white-space:nowrap;color:#c9cff0;background:rgba(150,160,240,.16)}
+.act-tag.up{color:#6ef0a0;background:rgba(52,211,110,.17)}
+.act-tag.dn{color:#ff93bd;background:rgba(243,80,145,.18)}
+
+/* leaderboard: REP bar under the address, own place below the five */
+.side .lb .who{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.side .lb .who .nm{flex:none}
+.side .lb .lb-bar{display:block;height:4px;border-radius:2px;background:rgba(150,160,240,.14);overflow:hidden}
+.side .lb .lb-bar b{display:block;height:100%;border-radius:2px;background:linear-gradient(90deg,#7c5cff,#22d3ee)}
+.side .lb li:nth-child(1) .lb-bar b{background:linear-gradient(90deg,#b07a0c,#f5c542)}
+.side .lb .lb-gap{font-style:normal;font-size:11.5px;line-height:1.2;color:#b9c1e6}
+.side .lb li.me:nth-child(6){margin-top:8px}
+
 .acts .act-go{cursor:pointer;border-radius:10px;transition:background .15s}
 .acts .act-go:hover{background:rgba(124,58,237,.10)}
 .acts .act-go:focus-visible{outline:2px solid var(--cyan,#22d3ee);outline-offset:-2px}

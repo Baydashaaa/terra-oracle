@@ -16,7 +16,13 @@
 // Минты читаем прямо из контракта: id токена имеет вид tier-N, поэтому
 // последние - это старшие номера каждого тира. Результат кэшируется до
 // тех пор, пока не изменится stats.total_minted.
-// Markets добавим, когда модуль выйдет из SOON.
+//   рынки        транзакции контракта Markets
+//   раунды 5 мин транзакции oracle-rounds: predict и итоги из tick.
+//                Служебное (взнос и ответ казны, настройки) не показываем
+//   чат          воркер oracle-chat   только факт сообщения, без текста
+//
+// В карточке однотипное собрано в одну строку (рынок целиком, раунды
+// монеты за день), в окне "View all" каждое событие отдельно.
 //
 // Клик по строке открывает нужный раздел (тот же обработчик, что у
 // ссылок [data-view] в меню) и пытается прокрутить к самому событию.
@@ -30,9 +36,11 @@
   var NFT         = 'terra1hcsq79vmcqxr97sv720yw6scvyknssx62ufsa4rwlmv02gyft43s46uaqx';
   var NFT_PER_TIER = 8;          // сколько последних токенов каждого тира читать
 
-  var LIMIT   = 6;               // строк в карточке
+  var LIMIT   = 5;               // строк в карточке
+  var PULL    = 40;              // сколько последних прогнозов читать
   var EVERY   = 5 * 60 * 1000;   // как часто обновлять
   var ICONS   = 'assets/img/icons/';
+  var CHAT    = 'https://oracle-chat.vladislav-baydan.workers.dev';
 
   var cache = [];                // последние события карточки, для кликов
 
@@ -47,18 +55,33 @@
   function lunc(n) {
     n = Number(n) || 0;
     if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (n >= 1e3) return Math.round(n / 1e3) + 'K';
+    if (n >= 1e5) return Math.round(n / 1e3) + 'K';
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
     return String(Math.round(n));
   }
 
-  // Время события всегда храним в секундах.
+  // Время события всегда храним в секундах. Свежее - "5h ago", старше
+  // недели - датой.
   function ago(sec) {
     var d = Math.floor(Date.now() / 1000) - sec;
     if (d < 60)     return 'just now';
-    if (d < 3600)   return Math.floor(d / 60) + ' min ago';
-    if (d < 86400)  { var h = Math.floor(d / 3600); return h + (h === 1 ? ' hour ago' : ' hours ago'); }
-    var days = Math.floor(d / 86400);
-    return days + (days === 1 ? ' day ago' : ' days ago');
+    if (d < 3600)   return Math.floor(d / 60) + 'm ago';
+    if (d < 86400)  return Math.floor(d / 3600) + 'h ago';
+    if (d < 604800) return Math.floor(d / 86400) + 'd ago';
+    return day(sec);
+  }
+  function day(sec) {
+    var t = new Date(sec * 1000), o = { day: 'numeric', month: 'short' };
+    if (t.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+    return t.toLocaleDateString('en-GB', o);
+  }
+
+  function me() {
+    return (typeof globalWalletAddress !== 'undefined' && globalWalletAddress) || '';
+  }
+  function who(w) {
+    if (!/^terra1[a-z0-9]{38,}$/.test(w || '')) return '';
+    return w === me() ? 'You' : w.slice(0, 8) + '\u2026' + w.slice(-4);
   }
 
   function esc(s) {
@@ -69,31 +92,27 @@
 
   // ─── сбор событий ────────────────────────────────────────────
   // type нужен фильтру в окне, view/target - переходу по клику.
+  // Строка: title + цветная метка tag, ниже w (адрес) и note, справа сумма
+  // val (LUNC) или готовый текст amt. g - ключ группы для карточки, noun -
+  // как назвать несколько таких событий.
 
   function fromQuestions(d) {
     var out = [];
-    var qs = (d && d.questions) || [];
-    qs.forEach(function (q) {
+    ((d && d.questions) || []).forEach(function (q) {
       if (q.createdAt) {
         out.push({
-          type: 'questions', view: 'board', target: { q: q.id },
-          ts:   q.createdAt,
-          ic:   'ask.webp',
-          text: 'Question asked',
-          amt:  q.paymentAmount ? lunc(q.paymentAmount) + ' LUNC' : '',
-          tone: 'var(--ink-2)'
+          type: 'questions', view: 'board', target: { q: q.id }, ts: q.createdAt,
+          ic: 'ask.webp', title: short(q.text, 80) || 'New question', w: q.wallet, note: 'asked',
+          val: Number(q.paymentAmount) || 0
         });
       }
       (q.answers || []).forEach(function (a) {
         if (!a.createdAt) return;
-        var accepted = q.chosenAnswerId && q.chosenAnswerId === a.id;
+        var ok = q.chosenAnswerId && q.chosenAnswerId === a.id;
         out.push({
-          type: 'answers', view: 'board', target: { q: q.id, a: a.id },
-          ts:   a.createdAt,
-          ic:   accepted ? 'reputation.webp' : 'p-answers.webp',
-          text: accepted ? 'Answer accepted' : 'Answer posted',
-          amt:  accepted ? '+60 REP' : (a.votes ? '\u2191' + a.votes : ''),
-          tone: accepted ? 'var(--green)' : 'var(--ink-3)'
+          type: 'answers', view: 'board', target: { q: q.id, a: a.id }, ts: a.createdAt,
+          ic: ok ? 'reputation.webp' : 'p-answers.webp', title: short(q.text, 80) || 'New answer',
+          w: a.wallet, note: ok ? 'answer accepted' : 'answered', amt: ok ? '+60 REP' : '', tone: 'up'
         });
       });
     });
@@ -112,15 +131,12 @@
         var key = b.txHash || (b.wallet + ':' + b.at);
         if (seen[key]) return;
         seen[key] = 1;
-        var from = Number(b.from), to = Number(b.to);
-        var zones = (to - from + 1) || 1;
+        var from = Number(b.from), to = Number(b.to), n = (to - from + 1) || 1;
+        var ts = Math.floor(b.at / 1000);        // здесь миллисекунды
         out.push({
-          type: 'circuit', view: 'draw', target: { tab: 'circuit', zone: from },
-          ts:   Math.floor(b.at / 1000),         // здесь миллисекунды
-          ic:   't-circuit.webp',
-          text: zones === 1 ? 'Circuit zone claimed' : 'Circuit zones claimed \u00d7' + zones,
-          amt:  zones === 1 && isFinite(from) ? 'Zone #' + from : (b.paid ? lunc(b.paid / 1e6) + ' LUNC' : ''),
-          tone: 'var(--amber)'
+          type: 'circuit', view: 'draw', target: { tab: 'circuit', zone: from }, ts: ts,
+          ic: 't-circuit.webp', title: n === 1 ? 'Circuit zone claimed' : 'Circuit \u00b7 ' + n + ' zones claimed',
+          w: b.wallet, val: b.paid ? b.paid / 1e6 : 0, g: 'c' + day(ts), gtitle: 'Circuit zones', noun: 'claims'
         });
       });
     });
@@ -136,27 +152,29 @@
         // UTC - берём этот час, иначе событие уехало бы на полсуток.
         var ts = Math.floor(Date.parse(w.date + 'T20:00:00Z') / 1000);
         if (!isFinite(ts)) return;
+        var win = (w.winners || []);
+        var paid = Number(w.prize_lunc) || win.reduce(function (s, x) { return s + (Number(x.amount_lunc) || 0); }, 0);
         out.push({
-          type: 'draws', view: 'draw', target: { tab: pool },
-          ts:   ts,
-          // Итог розыгрыша - одна иконка на оба пула: строка и так
-          // начинается со слова Daily или Weekly.
-          ic:   'nft.webp',
-          text: (pool === 'weekly' ? 'Weekly' : 'Daily') + ' draw settled',
-          amt:  w.prize_lunc ? lunc(w.prize_lunc) + ' LUNC' : '',
-          tone: 'var(--cyan)'
+          type: 'draws', view: 'draw', target: { tab: pool }, ts: ts, ic: 'nft.webp',
+          title: (pool === 'weekly' ? 'Weekly' : 'Daily') + ' draw',
+          w: win.length > 1 ? '' : (w.winner || (win[0] && win[0].address)),
+          note: win.length > 1 ? win.length + ' winners' : 'won', val: paid
         });
       });
     });
     return out;
   }
 
-  // ─── минты NFT ───────────────────────────────────────────────
+  // Чат: только кто и когда. Сам текст на главную не выносим.
+  function fromChat(d) {
+    return ((d && d.msgs) || []).map(function (m) {
+      var ts = Math.floor(Date.parse(m.timestamp) / 1000);
+      return { type: 'chat', view: 'chat', target: {}, ts: ts, ic: 'chat.webp', title: 'Chat message',
+        w: m.sender, g: 'ch' + day(ts), gtitle: 'Chat', noun: 'messages' };
+    });
+  }
 
-  var TIER_TONE = {
-    common: 'var(--ink-2)', rare: 'var(--cyan)',
-    epic: '#b18cff', legendary: 'var(--amber)'
-  };
+  // ─── минты NFT ───────────────────────────────────────────────
 
   function smart(msg) {
     var b64 = btoa(JSON.stringify(msg));
@@ -181,7 +199,7 @@
   function fromNFT() {
     return smart({ extension: { msg: { stats: {} } } }).then(function (st) {
       if (!st) return [];
-      var key = 'actNft2:' + st.total_minted;
+      var key = 'actNft3:' + st.total_minted;
       try {
         var hit = sessionStorage.getItem(key);
         if (hit) return JSON.parse(hit);
@@ -212,9 +230,9 @@
               // Иконка кошелька этого пула из Treasury. Без пула это
               // просто минт маски - там остаётся общая.
               ic:   pool ? (pool === 'weekly' ? 't-weekly.webp' : 't-daily.webp') : 'nft.webp',
-              text: pool ? (pool === 'weekly' ? 'Weekly' : 'Daily') + ' draw entry' : 'NFT minted',
-              amt:  tier.charAt(0).toUpperCase() + tier.slice(1) + ' NFT',
-              tone: TIER_TONE[tier] || 'var(--ink-2)'
+              title: pool ? (pool === 'weekly' ? 'Weekly' : 'Daily') + ' draw entry' : 'NFT minted',
+              note: tier.charAt(0).toUpperCase() + tier.slice(1) + ' NFT',
+              g: 'n' + pool + day(Number(m.minted_at)), noun: 'NFTs'
             };
           });
         }));
@@ -231,9 +249,9 @@
   // контракта (у рынка нет поля "создан", время берём у транзакции).
   // Вопрос подставляем из списка рынков, чтобы строка говорила, о чём речь.
   var MK_LCD = ['https://terra-classic-lcd.publicnode.com', 'https://lcd.terra-classic.hexxagon.io'];
-  function mkTxs(action, limit) {
-    if (typeof PROPHECY_CONTRACT === 'undefined') return Promise.resolve([]);
-    var q = "wasm._contract_address='" + PROPHECY_CONTRACT + "' AND wasm.action='" + action + "'";
+  function mkTxs(contract, action, limit) {
+    if (!contract) return Promise.resolve([]);
+    var q = "wasm._contract_address='" + contract + "' AND wasm.action='" + action + "'";
     var path = '/cosmos/tx/v1beta1/txs?query=' + encodeURIComponent(q) + '&order_by=ORDER_BY_DESC&pagination.limit=' + limit;
     return (function tryAt(i) {
       if (i >= MK_LCD.length) return Promise.resolve([]);
@@ -242,22 +260,46 @@
       });
     })(0);
   }
-  function mkAttrs(r, action) {
+  function mkAttrs(r, contract, action) {
     var out = [];
     (r.events || []).forEach(function (ev) {
       if (ev.type !== 'wasm') return;
       var a = {};
       (ev.attributes || []).forEach(function (x) { a[x.key] = x.value; });
-      if (a._contract_address === PROPHECY_CONTRACT && a.action === action) out.push(a);
+      if (a._contract_address === contract && a.action === action) out.push(a);
     });
     return out;
   }
   function short(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; }
+  function sender(r) {
+    var m = r.tx && r.tx.body && r.tx.body.messages;
+    return (m && m[0] && m[0].sender) || '';
+  }
+
+  // "Will LUNC be above $0.0001 at 20:00 UTC on 25 Dec 2026?" не влезает в
+  // колонку и обрывалась на самом важном. Для цен - "LUNC above $0.0001",
+  // для остальных - вопрос без скобок. Полный вопрос - в подсказке строки.
+  function brief(q) {
+    q = String(q || '');
+    var m = /^Will (?:the )?(\w+)(?: oracle rate in USD)? be (above|below) (\$?[\d.,]+)/.exec(q);
+    if (m) return m[1] + ' ' + m[2] + ' ' + (m[3].charAt(0) === '$' ? '' : '$') + m[3];
+    return q.replace(/\s*\([^)]*\)\s*$/, '');
+  }
+  // Иконка по теме рынка: монета, если речь о её цене, иначе раздел.
+  function topic(q) {
+    var m = /^Will (?:the )?(BTC|ETH|LUNC)\b/.exec(q || '');
+    if (m) return { coin: m[1] };
+    if (/\b(CS2|Dota|LoL|Valorant)\b/i.test(q)) return { ic: 'cat-esports.webp' };
+    if (/\b(NBA|NHL|NFL|MLB|UEFA|League|Serie A|La Liga|Bundesliga)\b/i.test(q)) return { ic: 'cat-sport.webp' };
+    return { ic: 'markets.webp' };
+  }
+
   function fromMarkets() {
-    if (typeof loadProphecyMarkets !== 'function') return Promise.resolve([]);
+    if (typeof loadProphecyMarkets !== 'function' || typeof PROPHECY_CONTRACT === 'undefined') return Promise.resolve([]);
+    var K = PROPHECY_CONTRACT;
     return Promise.all([
       loadProphecyMarkets().catch(function () { return []; }),
-      mkTxs('create', 6), mkTxs('bet', 12), mkTxs('settle', 6), mkTxs('void', 4)
+      mkTxs(K, 'create', 6), mkTxs(K, 'bet', PULL), mkTxs(K, 'settle', 6), mkTxs(K, 'void', 4)
     ]).then(function (res) {
       var byId = {};
       (res[0] || []).forEach(function (m) { byId[m.id] = m; });
@@ -266,33 +308,92 @@
         (rs || []).forEach(function (r) {
           if (r.code) return;
           var ts = Math.floor(Date.parse(r.timestamp) / 1000);
-          mkAttrs(r, action).forEach(function (a) {
-            var id = Number(a.market_id), m = byId[id];
-            var it = make(a, m);
-            if (!it) return;
+          mkAttrs(r, K, action).forEach(function (a) {
+            var id = Number(a.market_id), m = byId[id], t = topic(m && m.question);
+            var it = make(a, m, r);
             it.type = 'markets'; it.view = 'markets'; it.target = { m: id }; it.ts = ts;
-            it.sub = m ? short(m.question, 70) : 'Market #' + id;
+            it.ic = t.ic; it.coin = t.coin;
+            it.title = m ? brief(m.question) : 'Market #' + id;
+            it.full = m ? m.question : '';
             out.push(it);
           });
         });
       };
-      add(res[1], 'create', function () {
-        return { ic: 'markets.webp', text: 'Market · new market', amt: '', tone: 'var(--ink-2)' };
-      });
-      add(res[2], 'bet', function (a) {
+      add(res[1], 'create', function (a, m, r) { return { w: sender(r), note: 'new market', g: 'm' + a.market_id, lead: true }; });
+      add(res[2], 'bet', function (a, m, r) {
         var yes = a.side === 'yes';
-        return { ic: 'c-volume.webp', text: 'Market · prediction ' + (yes ? 'YES' : 'NO'),
-          amt: lunc(Number(a.amount || 0) / 1e6) + ' LUNC', tone: yes ? 'var(--green)' : 'var(--pink, #F37BAA)' };
+        return { tag: yes ? 'YES' : 'NO', tone: yes ? 'up' : 'dn', w: sender(r),
+          val: Number(a.amount || 0) / 1e6, g: 'm' + a.market_id, noun: 'predictions' };
       });
+      if ((res[2] || []).length >= PULL && out.length) out[out.length - 1].cut = true;
       add(res[3], 'settle', function (a, m) {
         var o = m && typeof m.outcome === 'boolean' ? (m.outcome ? 'YES' : 'NO') : '';
-        return { ic: 'm-settled.webp', text: 'Market · settled' + (o ? ' ' + o : ''), amt: '', tone: 'var(--green)' };
+        return { tag: o, tone: o === 'YES' ? 'up' : 'dn', note: 'Settled', g: 'm' + a.market_id, lead: true };
       });
-      add(res[4], 'void', function () {
-        return { ic: 'm-settled.webp', text: 'Market · voided, refunds open', amt: '', tone: 'var(--ink-3)' };
-      });
+      add(res[4], 'void', function () { return { note: 'Voided, refunds open', g: 'm' + a.market_id, lead: true }; });
       return out;
     }).catch(function () { return []; });
+  }
+
+  // Раунды. Итог раунда N керпер пишет в tick с epoch N+1.
+  function fromRounds() {
+    var R = window.OracleRounds;
+    if (!R || !R.contract || R.testnet) return Promise.resolve([]);
+    return Promise.all([mkTxs(R.contract, 'predict', PULL), mkTxs(R.contract, 'tick', 20)]).then(function (res) {
+      var out = [], ended = {}, name = function (a) { return (a === 'PAXG' ? 'Gold' : a) + ' \u00b7 5 min'; };
+      (res[1] || []).forEach(function (r) {
+        if (r.code) return;
+        var ts = Math.floor(Date.parse(r.timestamp) / 1000);
+        mkAttrs(r, R.contract, 'tick').forEach(function (a) {
+          Object.keys(a).forEach(function (k) {
+            var m = /^([A-Z]+)_result$/.exec(k);
+            if (!m) return;
+            var v = a[k];
+            ended[m[1] + (Number(a.epoch) - 1)] = v;
+            if (v !== 'up' && v !== 'down') return;      // возврат - не событие для ленты
+            out.push({ type: 'rounds', view: 'markets', target: { r: m[1] }, ts: ts, coin: m[1], modalOnly: true,
+              title: name(m[1]), tag: v.toUpperCase(), tone: v === 'up' ? 'up' : 'dn', note: 'Round closed' });
+          });
+        });
+      });
+      (res[0] || []).forEach(function (r) {
+        if (r.code) return;
+        var ts = Math.floor(Date.parse(r.timestamp) / 1000);
+        mkAttrs(r, R.contract, 'predict').forEach(function (a) {
+          var up = a.side === 'up', e = ended[a.asset + a.epoch];
+          out.push({ type: 'rounds', view: 'markets', target: { r: a.asset }, ts: ts, coin: a.asset,
+            title: name(a.asset), tag: up ? 'UP' : 'DOWN', tone: up ? 'up' : 'dn', w: sender(r),
+            note: e === 'up' || e === 'down' ? 'closed ' + e.toUpperCase() : e ? 'refunded' : '',
+            val: Number(a.amount || 0) / 1e6, g: 'r' + a.asset + day(ts), noun: 'predictions' });
+        });
+      });
+      if ((res[0] || []).length >= PULL && out.length) out[out.length - 1].cut = true;
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  // Карточка: события с одним ключом g - одна строка, время по последнему.
+  // lead (рынок создан, рассчитан, аннулирован) прогнозом не считается: если
+  // это последнее событие рынка, строка остаётся о нём, а прогнозы идут
+  // числом. cut - прочитали не всю историю, число показываем с плюсом.
+  function group(items) {
+    var out = [], at = {};
+    items.forEach(function (a) {
+      if (a.modalOnly) return;
+      var g = a.g && at[a.g];
+      if (!g) {
+        g = Object.assign({}, a, { n: 0, sides: {}, val: 0 });
+        if (a.g) at[a.g] = g;
+        out.push(g);
+      }
+      if (a.cut) g.cut = true;
+      if (a.lead) return;
+      g.n++;
+      g.noun = a.noun;
+      g.val += a.val || 0;
+      if (a.tag) g.sides[a.tag] = (g.sides[a.tag] || 0) + 1;
+    });
+    return out;
   }
 
   function collect(qLimit, cLimit) {
@@ -302,14 +403,18 @@
       getJSON(DRAW_WORKER + '/circuit/state'),
       getJSON(DATA_ORIGIN + '/winners.json?t=' + Math.floor(Date.now() / 3600000)),
       fromNFT(),
-      fromMarkets()
+      fromMarkets(),
+      fromRounds(),
+      getJSON(CHAT + '/chat-msgs?limit=40')
     ]).then(function (res) {
       var items = []
         .concat(fromQuestions(res[0]))
         .concat(fromCircuit(res[1], res[2]))
         .concat(fromWinners(res[3]))
         .concat(res[4] || [])
-        .concat(res[5] || []);
+        .concat(res[5] || [])
+        .concat(res[6] || [])
+        .concat(fromChat(res[7]));
 
       // Свежие сверху; будущие метки отбрасываем, чтобы сбитые часы на
       // машине человека не выводили события "через 3 часа".
@@ -322,18 +427,44 @@
 
   // ─── отрисовка ───────────────────────────────────────────────
 
+  function icon(a) {
+    var R = window.OracleRounds;
+    if (a.coin && R && R.coin) return '<i class="ico">' + R.coin(a.coin, 30) + '</i>';
+    return '<img class="ico" src="' + ICONS + (a.ic || 'markets.webp') + '" alt="" width="96" height="96" loading="lazy">';
+  }
+  function tag(t, tone) { return t ? '<i class="act-tag ' + (tone || '') + '">' + esc(t) + '</i>' : ''; }
+
   function rows(items) {
     return items.map(function (a, i) {
-      return '<li class="act-go" role="button" tabindex="0" data-i="' + i + '">' +
-        '<img class="ico" src="' + ICONS + a.ic + '" alt="" width="96" height="96" loading="lazy">' +
-        '<span class="tx"><b>' + esc(a.text) + '</b>' + (a.sub ? '<em class="act-sub">' + esc(a.sub) + '</em>' : '') + '<span>' + ago(a.ts) + '</span></span>' +
-        '<span class="amt" style="color:' + a.tone + '">' + esc(a.amt) + '</span></li>';
+      var many = a.n > 1, sub, side = '';
+      // у рынка название длинное: метка стороны - во второй строке
+      var low = many || a.type === 'markets';
+      var cnt = a.n + (a.cut ? '+ ' : ' ') + (a.noun || 'events');
+      if (many && a.lead) {
+        many = false;
+        sub = a.note + ' \u00b7 ' + cnt;
+        side = tag(a.tag, a.tone);
+      } else if (many) {
+        sub = cnt;
+        side = [['YES', 'YES', 'up'], ['NO', 'NO', 'dn'], ['UP', '\u25b2', 'up'], ['DOWN', '\u25bc', 'dn']].map(function (t) {
+          return a.sides[t[0]] ? tag(a.sides[t[0]] + ' ' + t[1], t[2]) : '';
+        }).join('');
+      } else {
+        sub = [who(a.w), a.note].filter(Boolean).join(' \u00b7 ');
+        side = tag(a.tag, a.tone);
+      }
+      var amt = a.amt || (a.val ? lunc(a.val) + ' LUNC' : '');
+      return '<li class="act-go" role="button" tabindex="0" data-i="' + i + '" title="' + esc((a.full ? a.full + ' \u00b7 ' : '') + new Date(a.ts * 1000).toLocaleString('en-GB')) + '">' +
+        icon(a) +
+        '<div class="act-m"><div class="act-l"><b>' + esc(many && a.gtitle || a.title) + '</b>' + (low ? '' : side) +
+          '<strong' + (a.amt ? ' class="up"' : '') + '>' + esc(amt) + '</strong></div>' +
+        '<div class="act-l"><em>' + esc(sub) + '</em>' + (low ? side : '') + '<time>' + ago(a.ts) + '</time></div></div></li>';
     }).join('');
   }
 
   function empty() {
-    return '<li><span class="tx"><b>No activity yet</b>' +
-           '<span>events will appear here</span></span></li>';
+    return '<li><div class="act-m"><div class="act-l"><b>No activity yet</b></div>' +
+           '<div class="act-l"><em>Events will appear here</em></div></div></li>';
   }
 
   function render(items) {
@@ -415,8 +546,9 @@
   }
 
   function go(it) {
-    openView(it.view);
     var t = it.target || {};
+    if (t.r && window.OracleRounds && window.OracleRounds.open) { window.OracleRounds.open(t.r); return; }
+    openView(it.view);
     if (it.view === 'draw' && t.tab) {
       waitFor(function () {
         return document.querySelector('#drawModes [data-t="' + t.tab + '"]');
@@ -441,7 +573,8 @@
 
   var FILTERS = [
     ['all', 'All'], ['questions', 'Questions'], ['answers', 'Answers'],
-    ['draws', 'Draws'], ['circuit', 'Circuit'], ['nft', 'NFT'], ['markets', 'Markets']
+    ['draws', 'Draws'], ['circuit', 'Circuit'], ['nft', 'NFT'], ['markets', 'Markets'],
+    ['rounds', '5-min rounds'], ['chat', 'Chat']
   ];
 
   function buildModal() {
@@ -491,7 +624,7 @@
     modal.hidden = false;
     document.documentElement.classList.add('act-lock');
     var list = modal.querySelector('.act-all');
-    list.innerHTML = '<li><span class="tx"><b>Loading\u2026</b><span>&nbsp;</span></span></li>';
+    list.innerHTML = '<li><div class="act-m"><div class="act-l"><b>Loading\u2026</b></div></div></li>';
     modal.querySelector('.act-x').focus();
     collect(100, 30).then(function (items) {
       allItems = items;
@@ -506,7 +639,7 @@
   }
 
   // Переход к событию нужен и поиску в шапке.
-  window.OracleActivity = { go: go };
+  window.OracleActivity = { go: go, reload: load };
 
   // Ссылки с data-draw-tab (например, карточка Circuit на главной) ведут
   // не просто на Draw, а сразу на нужную вкладку. Перехват в фазе capture,
@@ -523,7 +656,7 @@
 
   function load() {
     if (!el()) return;
-    collect(12, 6).then(function (items) { render(items.slice(0, LIMIT)); });
+    collect(12, 6).then(function (items) { render(group(items).slice(0, LIMIT)); });
   }
 
   function start() {
@@ -534,6 +667,8 @@
     if (btn) btn.addEventListener('click', openAll);
 
     load();
+    // свой адрес в строках - "You": кошелёк подключили или сменили
+    window.addEventListener('oracle:wallet', function () { if (cache.length) render(cache); });
     setInterval(function () {
       // Спящая вкладка не обновляется: запросы к воркерам считаются
       // по квоте, и держать их вхолостую незачем.

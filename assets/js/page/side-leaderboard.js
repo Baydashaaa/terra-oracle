@@ -24,11 +24,11 @@
       var d = await r.json();
       var map = d.onchain || {};
 
-      var top = Object.keys(map)
+      var all = Object.keys(map)
         .map(function (w) { return { w: w, s: Number(map[w]) || 0 }; })
         .filter(function (x) { return x.s > 0; })
-        .sort(function (a, b) { return b.s - a.s; })
-        .slice(0, 5);
+        .sort(function (a, b) { return b.s - a.s; });
+      var top = all.slice(0, 5);
 
       if (!top.length) {
         box.innerHTML = '<li class="lb-empty">No contributors yet</li>';
@@ -36,12 +36,23 @@
       }
 
       var mine = (typeof globalWalletAddress !== 'undefined' && globalWalletAddress) || '';
-      box.innerHTML = top.map(function (x, i) {
+      var row = function (x, i, sub) {
         return '<li data-profile="' + x.w + '"' + (x.w === mine ? ' class="me"' : '') + '>' +
           (i < 3 ? medal(i) : '<span class="pos">' + (i + 1) + '</span>') +
-          '<span class="nm">' + short(x.w) + '</span>' +
+          '<div class="who"><span class="nm">' + short(x.w) + '</span>' + sub + '</div>' +
           '<span class="sc">' + x.s.toLocaleString('en-US') + '</span></li>';
+      };
+      // полоска - REP относительно первого места
+      var html = top.map(function (x, i) {
+        return row(x, i, '<i class="lb-bar"><b style="width:' + Math.max(3, x.s / top[0].s * 100).toFixed(1) + '%"></b></i>');
       }).join('');
+      // своё место, если оно ниже пятёрки
+      var at = mine ? all.findIndex(function (x) { return x.w === mine; }) : -1;
+      if (at >= top.length) {
+        var gap = Math.max(1, top[top.length - 1].s - all[at].s + 1);
+        html += row(all[at], at, '<em class="lb-gap">' + gap.toLocaleString('en-US') + ' REP to top 5</em>');
+      }
+      box.innerHTML = html;
     } catch (e) {
       box.innerHTML = '<li class="lb-empty">Leaderboard unavailable</li>';
       console.warn('[side-leaderboard]', (e && (e.message || e.name)) || e);
@@ -94,6 +105,7 @@
     load();
     // Счёт меняется от активности, но не ежесекундно - раз в пять минут хватает.
     setInterval(load, 300000);
+    window.addEventListener('oracle:wallet', load);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

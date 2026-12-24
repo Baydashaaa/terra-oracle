@@ -1176,6 +1176,8 @@
       if (typeof openMarketId !== 'undefined' && openMarketId !== null && typeof renderMarkets === 'function') renderMarkets(false);
       setTimeout(() => { const el = document.getElementById('rd'); if (el) el.scrollIntoView({ block: 'start', inline: 'nearest', behavior: REDUCED ? 'auto' : 'smooth' }); }, 300);
     };
+    // лента активности: тот же адрес контракта, те же монеты, тот же переход
+    window.OracleRounds = Object.assign(window.OracleRounds || {}, { open: go });
     sec.addEventListener('click', (e) => {
       const sideBtn = e.target.closest('.rdc-act button[data-s]');
       const b = e.target.closest('.rdc');
@@ -1197,6 +1199,8 @@
 
   // Подключили, сменили или отключили кошелёк - сразу свои позиции.
   window.addEventListener('oracle:wallet', () => { positions = {}; pending = []; refreshMine(); paintBet(); paintBook(); });
+
+  window.OracleRounds = Object.assign(window.OracleRounds || {}, { contract: NET.contract, testnet: IS_TESTNET, coin });
 
   function start() {
     loadCached();
