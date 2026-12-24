@@ -1,0 +1,67 @@
+/* Connect-wallet call to action, one look across the site (Chat, Ask, NFT
+   Collection, Governance). Replaces the plain purple .btn-primary bars.
+   Layout: the four supported wallets stacked, a title and a line, a raised
+   violet key with a wallet icon. */
+
+.wcta{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;
+  padding:16px 18px;border-radius:18px;border:1px solid transparent;text-align:left;
+  background:
+    radial-gradient(120% 160% at 0% 0%,rgba(139,92,246,.16),transparent 55%),
+    linear-gradient(180deg,#14143a,#0a0b20) padding-box,
+    linear-gradient(120deg,rgba(168,130,255,.55),rgba(80,90,200,.12) 50%,rgba(34,211,238,.4)) border-box;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 18px 40px -26px rgba(0,0,0,.95);
+}
+.wcta::after{
+  content:"";position:absolute;left:18px;right:18px;bottom:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,rgba(196,170,255,.7),rgba(34,211,238,.6),transparent);opacity:.6;
+}
+
+/* the four supported wallets, side by side, no frame behind them */
+.wcta-stack{display:flex;align-items:center;gap:6px}
+.wcta-stack img{width:32px;height:32px;border-radius:9px;object-fit:cover;display:block}
+
+.wcta-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.wcta-copy b{font:700 15px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;color:#f3f4ff}
+.wcta-copy span{font-size:12.5px;line-height:1.45;color:#a9b3dc}
+
+/* the key */
+.wcta-key{
+  position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:46px;padding:0 22px;border:0;border-radius:13px;cursor:pointer;white-space:nowrap;
+  font:700 12.5px/1 'Chakra Petch',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#fff;
+  background:linear-gradient(180deg,#9b6bff,#7c3aed 55%,#6a2fd6);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -3px 0 rgba(0,0,0,.28),0 3px 0 #3d1a8a,0 12px 24px -12px rgba(139,92,246,.95);
+  transition:transform .12s ease,box-shadow .12s ease,filter .2s ease;
+}
+.wcta-key svg{width:17px;height:17px;flex:none}
+.wcta-key::after{
+  content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);
+  animation:wctaSheen 3.6s ease-in-out infinite;
+}
+@keyframes wctaSheen{0%,55%{left:-60%}100%{left:130%}}
+.wcta-key:hover{transform:translateY(-1px);filter:brightness(1.06)}
+.wcta-key:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 0 #3d1a8a}
+.wcta-key:focus-visible{outline:2px solid rgba(196,170,255,.9);outline-offset:3px}
+.wcta-key[disabled]{opacity:.6;cursor:default}
+.wcta-key[disabled]::after{display:none}
+
+/* small key for tight bars (Governance) */
+.wcta-key.sm{min-height:34px;padding:0 14px;border-radius:10px;font-size:10.5px;gap:7px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.28),0 2px 0 #3d1a8a,0 8px 16px -10px rgba(139,92,246,.95)}
+.wcta-key.sm svg{width:14px;height:14px}
+
+/* places */
+#chat-page-connect-prompt{padding:0;background:none;border:0}
+#page-ask .ask-connect{padding:0 !important;background:none !important;border:0 !important;box-shadow:none !important}
+#bag-not-connected-oracle{margin:6px 0 0}
+
+/* narrow: wallets and copy on top, the key full width under them */
+@media (max-width:640px){
+  .wcta{grid-template-columns:auto minmax(0,1fr);gap:12px 14px;padding:14px}
+  .wcta-key{grid-column:1 / -1;width:100%}
+  .wcta-stack img{width:26px;height:26px;border-radius:7px}
+}
+@media (prefers-reduced-motion:reduce){.wcta-key::after{animation:none;display:none}}

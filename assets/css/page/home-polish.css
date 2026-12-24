@@ -94,24 +94,19 @@
              linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.03) 45%,rgba(var(--cat),.35)) border-box;
   border:1px solid transparent;
   box-shadow:0 24px 50px -24px rgba(0,0,0,.95),0 0 0 1px rgba(0,0,0,.3),0 0 50px -28px rgba(var(--cat),.8);
-  transform:perspective(1100px) rotateY(-6deg) rotateX(3deg);transform-origin:left center;
-  transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s ease;
+  transition:box-shadow .5s ease;
 }
-.hm-create:hover .hc-mk{transform:perspective(1100px) rotateY(-2deg) rotateX(1deg)}
 .hc-mk.lean-no{--tone:244,114,182}
 .hc-mk-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .hc-cat{display:inline-flex;align-items:center;gap:7px;padding:4px 10px 4px 8px;border-radius:99px;
   background:rgba(var(--cat),.12);box-shadow:inset 0 0 0 1px rgba(var(--cat),.35);transition:background .4s ease,box-shadow .4s ease}
-.hc-cat img{width:16px;height:16px;object-fit:contain;filter:drop-shadow(0 0 4px rgba(var(--cat),.6))}
+.hc-cat img{width:16px;height:16px;object-fit:contain}
 .hc-cat b{font:600 10.5px/1 'Space Grotesk',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgb(var(--cat))}
 .hc-ends{font-size:11px;color:#8f98c4}
 .hc-ends b{color:#cdd3f2;font-weight:600}
 .hc-head{display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;align-items:center}
-.hc-orb{display:grid;place-items:center;width:46px;height:46px;border-radius:14px;
-  background:radial-gradient(circle at 50% 40%,rgba(var(--cat),.3),transparent 70%),linear-gradient(180deg,rgba(3,5,14,.8),rgba(8,10,26,.64));
-  box-shadow:inset 0 2px 6px rgba(0,0,0,.7),inset 0 0 0 1px rgba(var(--cat),.3),0 0 18px -6px rgba(var(--cat),.7);
-  transition:box-shadow .4s ease,background .4s ease}
-.hc-orb img{width:32px;height:32px;object-fit:contain;filter:drop-shadow(0 0 6px rgba(var(--cat),.55))}
+.hc-orb{display:grid;place-items:center;width:46px;height:46px}
+.hc-orb img{width:40px;height:40px;object-fit:contain}
 .hc-orb.pop img{animation:hcPop .5s cubic-bezier(.2,1.4,.3,1)}
 @keyframes hcPop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
 .hc-q{min-height:2.7em;display:flex;align-items:center;flex-wrap:wrap;font:600 15.5px/1.35 'Chakra Petch',sans-serif;color:#f2f3ff}

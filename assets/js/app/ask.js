@@ -339,6 +339,14 @@ function getSelectedTier() {
 const REQUIRED_LUNC   = 200000000000; // 200,000 LUNC in uLUNC
 let connectedAddress  = null;
 
+// Кнопка подключения - ключ со значком и подписью в <span>: меняем только
+// подпись, иначе textContent стирает значок.
+function setConnectLabel(btn, t) {
+  if (!btn) return;
+  const l = btn.querySelector('span');
+  if (l) l.textContent = t; else btn.textContent = t;
+}
+
 async function connectKeplr() {
   const btn = document.getElementById('keplr-connect-btn');
   if (!window.keplr) {
@@ -346,7 +354,7 @@ async function connectKeplr() {
     return;
   }
   try {
-    btn.textContent = 'Connecting...'; btn.disabled = true;
+    setConnectLabel(btn, 'Connecting...'); btn.disabled = true;
     await window.keplr.enable('columbus-5');
     const offlineSigner = window.keplr.getOfflineSigner('columbus-5');
     const accounts = await offlineSigner.getAccounts();
@@ -373,7 +381,7 @@ async function connectKeplr() {
       document.getElementById('tx-section').style.display = 'block';
     }
   } catch(e) {
-    btn.textContent = '🔑 Connect Keplr Wallet'; btn.disabled = false;
+    setConnectLabel(btn, 'Connect wallet'); btn.disabled = false;
     alert('Connection failed: ' + (e.message || e));
   }
 }
@@ -385,7 +393,7 @@ function disconnectKeplr() {
   document.getElementById('tx-section').style.display = 'none';
   document.getElementById('ask-form').style.display = 'none';
   document.getElementById('tx-status').style.display = 'none';
-  document.getElementById('keplr-connect-btn').textContent = '🔑 Connect Keplr Wallet';
+  setConnectLabel(document.getElementById('keplr-connect-btn'), 'Connect wallet');
   document.getElementById('keplr-connect-btn').disabled = false;
 }
 

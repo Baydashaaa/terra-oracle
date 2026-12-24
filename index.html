@@ -68,7 +68,8 @@
   <link rel="stylesheet" href="assets/css/page/home-live.css?v=659424da2d">
   <link rel="stylesheet" href="assets/css/page/ask-console.css?v=7d81df31d6">
   <link rel="stylesheet" href="assets/css/page/about-console.css?v=fbcc1dbc5d">
-  <link rel="stylesheet" href="assets/css/page/home-polish.css?v=2d351ad3c0">
+  <link rel="stylesheet" href="assets/css/page/home-polish.css?v=4fa4b349ce">
+  <link rel="stylesheet" href="assets/css/page/wallet-cta.css?v=563b000076">
   <script src="assets/js/seasonal.js?v=4e7c2e0048"></script>
   <script src="assets/js/seasonal-thanksgiving.js?v=73e5617729"></script>
   <script src="assets/js/page/hero-slider.js?v=95f4a7049f" defer></script>
@@ -530,8 +531,7 @@
   <div id="keplr-section" class="ask-hidden">
    <div id="keplr-disconnected">
     <section class="card ask-connect">
-     <button class="btn btn-primary" id="keplr-connect-btn" onclick="openBagWalletPicker()">Connect wallet</button>
-     <p>Supported: Keplr · Galaxy Station · Luncdash</p>
+     <div class="wcta"><span class="wcta-stack" aria-hidden="true"><img src="assets/img/wallets/frontier.png?v=2" alt=""><img src="assets/img/wallets/keplr.png" alt=""><img src="assets/img/wallets/galaxy-station.svg" alt=""><img src="assets/img/wallets/station.png" alt=""></span><div class="wcta-copy"><b>Connect a wallet to ask</b><span>Frontier, Keplr, Galaxy Station or Luncdash. Your address is the only identity.</span></div><button class="wcta-key" id="keplr-connect-btn" type="button" onclick="openBagWalletPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2.5"/><path d="M2 10V5.5A2.5 2.5 0 014.5 3H19a2 2 0 012 2v2"/><circle cx="16.5" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span>Connect wallet</span></button></div>
     </section>
    </div>
    <div id="keplr-connected" style="display:none;">
@@ -812,9 +812,8 @@
    <!-- Input bar -->
    <div id="chat-input-bar" style="padding:12px 0 32px;">
     <div class="chat-mobile-badge" style="display:none;text-align:center;margin-bottom:8px;"><span style="font-size:10px;color:var(--gold);">Every 10th message = <strong>+1 Weekly Draw entry</strong></span></div>
-    <div id="chat-page-connect-prompt" style="text-align:center;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:14px;">
-     <div style="font-size:13px;color:var(--muted);margin-bottom:14px;">Connect your wallet to join the conversation</div>
-     <button class="btn btn-primary" onclick="openBagWalletPicker()" style="width:100%;padding:14px;">🔑 Connect Wallet</button>
+    <div id="chat-page-connect-prompt">
+     <div class="wcta"><span class="wcta-stack" aria-hidden="true"><img src="assets/img/wallets/frontier.png?v=2" alt=""><img src="assets/img/wallets/keplr.png" alt=""><img src="assets/img/wallets/galaxy-station.svg" alt=""><img src="assets/img/wallets/station.png" alt=""></span><div class="wcta-copy"><b>Join the conversation</b><span>Connect a wallet to post. Every message is stored on Terra Classic and earns +5 REP.</span></div><button class="wcta-key" type="button" onclick="openBagWalletPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2.5"/><path d="M2 10V5.5A2.5 2.5 0 014.5 3H19a2 2 0 012 2v2"/><circle cx="16.5" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span>Connect wallet</span></button></div>
     </div>
     <div id="chat-page-form" style="display:none;">
      <div style="background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;">
@@ -925,7 +924,7 @@
    <button class="vote-tab"        aria-selected="false" onclick="filterVotes('special')">Special</button>
   </div>
   <div style="font-size:11px;color:var(--muted);" id="vote-wallet-status">
- <button class="btn btn-primary" style="padding:8px 16px;font-size:10px;" onclick="openBagWalletPicker()">🔑 Connect to Vote</button>
+ <button class="wcta-key sm" type="button" onclick="openBagWalletPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2.5"/><path d="M2 10V5.5A2.5 2.5 0 014.5 3H19a2 2 0 012 2v2"/><circle cx="16.5" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span>Connect to vote</span></button>
  </div>
   <!-- Create proposal: платное создание за TCO, механики ещё нет. -->
   <button class="btn-create" disabled title="Coming soon">Create proposal</button>
@@ -1747,10 +1746,8 @@
   <span class="motto">Same people<br>different answers</span>
  </section>
 
- <div id="bag-not-connected-oracle" class="nft-gate">
-  <h3>Connect your wallet</h3>
-  <p>Connect to see your Oracle Mask NFTs and draw history</p>
-  <button class="btn btn-primary" onclick="openBagWalletPicker()">Connect wallet</button>
+ <div id="bag-not-connected-oracle">
+  <div class="wcta"><span class="wcta-stack" aria-hidden="true"><img src="assets/img/wallets/frontier.png?v=2" alt=""><img src="assets/img/wallets/keplr.png" alt=""><img src="assets/img/wallets/galaxy-station.svg" alt=""><img src="assets/img/wallets/station.png" alt=""></span><div class="wcta-copy"><b>Connect your wallet</b><span>See your Oracle Mask NFTs and your draw history.</span></div><button class="wcta-key" type="button" onclick="openBagWalletPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2.5"/><path d="M2 10V5.5A2.5 2.5 0 014.5 3H19a2 2 0 012 2v2"/><circle cx="16.5" cy="14" r="1.4" fill="currentColor" stroke="none"/></svg><span>Connect wallet</span></button></div>
  </div>
 
  <div id="bag-connected-oracle" style="display:none;">
@@ -1899,7 +1896,7 @@
   <script src="assets/js/app/core.js?v=3c81ede9d0"></script>
   <script src="assets/js/app/nav.js?v=7a04b2abe8"></script>
   <script src="assets/js/app/board.js?v=8bafb8e106"></script>
-  <script src="assets/js/app/ask.js?v=6e8804bfa2"></script>
+  <script src="assets/js/app/ask.js?v=d1c0fe75e1"></script>
   <script src="assets/js/app/sign.js?v=1b041503b5"></script>
   <script src="assets/js/app/wallet.js?v=072eb9ad16"></script>
   <script src="assets/js/app/wallet-balances.js?v=3bed06d31b"></script>
