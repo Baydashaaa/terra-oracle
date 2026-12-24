@@ -1267,7 +1267,7 @@ function hmCreateCard(alone) {
       <h4>Got a call on the future? <em>Make it a market.</em></h4>
       <p>Ask a yes or no question about Terra Classic, crypto, sport or the economy. People back a side,
         the chain settles it, and as the creator you earn <b>3%</b> of the losing side.</p>
-      <div class="hc-cats"><span>Terra Classic</span><span>Crypto</span><span>Sport</span><span>Economy</span></div>
+      <div class="hc-cats"><span><img src="assets/img/icons/cat-terra.webp" alt="" loading="lazy">Terra Classic</span><span><img src="assets/img/icons/cat-crypto.webp" alt="" loading="lazy">Crypto</span><span><img src="assets/img/icons/cat-sport.webp" alt="" loading="lazy">Sport</span><span><img src="assets/img/icons/stat-tvl.webp" alt="" loading="lazy">Economy</span></div>
       <div class="hc-cta">
         <span class="hc-go">Create market <b aria-hidden="true">&rarr;</b></span>
         <a class="hc-browse" href="/markets" onclick="event.stopPropagation();mkOpenFromHome(0);return false">Browse markets</a>
@@ -1276,10 +1276,11 @@ function hmCreateCard(alone) {
     <div class="hc-demo" aria-hidden="true">
       <div class="hc-mk">
         <div class="hc-mk-top">
-          <span class="hc-cat"><i></i><b class="hc-cat-t">Terra Classic</b></span>
+          <span class="hc-cat"><img class="hc-cat-i" src="assets/img/icons/cat-terra.webp" alt=""><b class="hc-cat-t">Terra Classic</b></span>
           <span class="hc-ends">Ends <b class="hc-ends-t">Mar 31</b></span>
         </div>
-        <div class="hc-q"><span class="hc-type"></span><i class="hc-caret"></i></div>
+        <div class="hc-head"><span class="hc-orb"><img class="hc-orb-i" src="assets/img/icons/cat-terra.webp" alt=""></span>
+          <div class="hc-q"><span class="hc-type"></span><i class="hc-caret"></i></div></div>
         <div class="hc-mid">
           <div class="hc-prob"><b><span class="hc-p">50</span>%</b><small>chance <em class="hc-d"></em></small></div>
           <svg class="hc-spark" viewBox="0 0 160 52" preserveAspectRatio="none">
@@ -1324,10 +1325,10 @@ function hmCreateDemo(card) {
   if (window.ResizeObserver) new ResizeObserver(() => hmCreateSpan(card)).observe(card.parentNode);
   // Примеры, а не настоящие рынки: показывают, как будет выглядеть твой.
   const Q = [
-    { q: 'Will LUNC reach $0.0001 by March?', cat: 'Terra Classic', rgb: '245,197,66', p: 64, d: 6, vol: 182400, tr: 37, ends: 'Mar 31' },
-    { q: 'Will BTC close above $50K on Friday?', cat: 'Crypto', rgb: '247,147,26', p: 41, d: -4, vol: 96500, tr: 22, ends: 'Fri' },
-    { q: 'Will the v4.1 upgrade pass on chain?', cat: 'Governance', rgb: '168,85,247', p: 78, d: 11, vol: 240000, tr: 51, ends: 'Jan 15' },
-    { q: 'Will Real Madrid win on Sunday?', cat: 'Sport', rgb: '34,211,238', p: 55, d: 3, vol: 61000, tr: 18, ends: 'Sun' },
+    { q: 'Will LUNC reach $0.0001 by March?', cat: 'Terra Classic', ic: 'cat-terra', rgb: '245,197,66', p: 64, d: 6, vol: 182400, tr: 37, ends: 'Mar 31' },
+    { q: 'Will BTC close above $50K on Friday?', cat: 'Crypto', ic: 'cat-crypto', rgb: '247,147,26', p: 41, d: -4, vol: 96500, tr: 22, ends: 'Fri' },
+    { q: 'Will the v4.1 upgrade pass on chain?', cat: 'Governance', ic: 'g-scales', rgb: '168,85,247', p: 78, d: 11, vol: 240000, tr: 51, ends: 'Jan 15' },
+    { q: 'Will Real Madrid win on Sunday?', cat: 'Sport', ic: 'cat-sport', rgb: '34,211,238', p: 55, d: 3, vol: 61000, tr: 18, ends: 'Sun' },
   ];
   const $ = (s2) => card.querySelector(s2);
   const typeEl = $('.hc-type'), mk = $('.hc-mk'), toasts = $('.hc-toasts');
@@ -1375,6 +1376,10 @@ function hmCreateDemo(card) {
     mk.style.setProperty('--cat', x.rgb);
     mk.classList.toggle('lean-no', x.p < 50);
     $('.hc-cat-t').textContent = x.cat; $('.hc-ends-t').textContent = x.ends;
+    // те же иконки категорий, что у рынков на сайте
+    const src = 'assets/img/icons/' + x.ic + '.webp';
+    $('.hc-cat-i').src = src; $('.hc-orb-i').src = src;
+    const orb = $('.hc-orb'); orb.classList.remove('pop'); void orb.offsetWidth; orb.classList.add('pop');
     const d = $('.hc-d'); d.textContent = (x.d > 0 ? '\u25B2 ' : '\u25BC ') + Math.abs(x.d) + '%'; d.className = 'hc-d ' + (x.d > 0 ? 'up' : 'dn');
     const g = path(x.p);
     line.setAttribute('d', g.d); area.setAttribute('d', g.a);
