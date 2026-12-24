@@ -743,11 +743,14 @@ function mkGauge(m, pct, bare) {
   const yes = Number(m.pot_yes), no = Number(m.pot_no);
   const sy = sideState(m, true), sn = sideState(m, false);
   const tag = (st) => (st === 'won' ? ' <b class="won">WON</b>' : '');
+  // 1,000 LUNC против 201,000 - это не «0 %»: малая доля пишется как <1
+  const shY = yes && pct === 0 ? '&lt;1' : no && pct === 100 ? '&gt;99' : pct;
+  const shN = no && pct === 100 ? '&lt;1' : yes && pct === 0 ? '&gt;99' : 100 - pct;
   return `
     <div class="mk2-gauge${bare ? ' bare' : ''}">
       <div class="mk2-gauge-top">
-        <span class="y ${sy}">${pct}<small>%</small> <em>YES</em>${tag(sy)}</span>
-        <span class="n ${sn}">${tag(sn)}<em>NO</em> ${100 - pct}<small>%</small></span>
+        <span class="y ${sy}">${shY}<small>%</small> <em>YES</em>${tag(sy)}</span>
+        <span class="n ${sn}">${tag(sn)}<em>NO</em> ${shN}<small>%</small></span>
       </div>
       <div class="mk2-bar" role="img" aria-label="${pct} percent YES, ${100 - pct} percent NO">
         <span class="y" style="width:${pct}%"></span><span class="n" style="width:${100 - pct}%"></span>
@@ -1253,6 +1256,87 @@ function mkOpenFromHome(id) {
   showPage('markets');
 }
 
+/** Карточка «создай рынок» на главной: слева предложение, справа живой
+ *  пример - вопрос печатается, полоса YES/NO находит свой баланс. */
+function hmCreateCard(alone) {
+  return `
+  <article class="hm-create${alone ? ' alone' : ''}" role="button" tabindex="0"
+    onclick="hmCreateGo(event)" onkeydown="if(event.key==='Enter')hmCreateGo(event)">
+    <div class="hc-copy">
+      <span class="hc-eyebrow"><i></i>Your question &middot; settled on chain</span>
+      <h4>Got a call on the future? <em>Make it a market.</em></h4>
+      <p>Ask a yes or no question about Terra Classic, crypto, sport or the economy. People back a side,
+        the chain settles it, and as the creator you earn <b>3%</b> of the losing side.</p>
+      <div class="hc-cats"><span>Terra Classic</span><span>Crypto</span><span>Sport</span><span>Economy</span></div>
+      <div class="hc-cta">
+        <span class="hc-go">Create market <b aria-hidden="true">&rarr;</b></span>
+        <a class="hc-browse" href="/markets" onclick="event.stopPropagation();mkOpenFromHome(0);return false">Browse markets</a>
+      </div>
+    </div>
+    <div class="hc-demo" aria-hidden="true">
+      <div class="hc-orb"><span>?</span></div>
+      <div class="hc-q"><span class="hc-type"></span><i class="hc-caret"></i></div>
+      <div class="hc-bar"><span class="y"></span><span class="n"></span></div>
+      <div class="hc-legend"><b class="y">YES <span class="py">50</span>%</b><b class="n"><span class="pn">50</span>% NO</b></div>
+      <div class="hc-pool"><span class="hc-pool-v">0</span> LUNC in play</div>
+    </div>
+  </article>`;
+}
+function hmCreateGo(e) {
+  if (e) e.preventDefault();
+  mkOpenFromHome(0);
+  // форма создания открывается поверх раздела, когда он уже на экране
+  setTimeout(() => { if (typeof window.openMarketCreate === 'function') window.openMarketCreate(); }, 350);
+}
+// Карточка «создай рынок» занимает весь остаток ряда после рынков; если
+// остаток узкий (меньше двух колонок), уходит на свой ряд во всю ширину.
+function hmCreateSpan(card) {
+  const grid = card && card.parentNode;
+  if (!grid) return;
+  const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length || 1;
+  const used = grid.querySelectorAll('.mkc').length + grid.querySelectorAll('.mkc.promo').length;
+  const left = cols - (used % cols);
+  card.style.gridColumn = left >= 2 && left < cols ? `span ${left}` : '1 / -1';
+}
+function hmCreateDemo(card) {
+  if (!card || card._demo) return;
+  card._demo = true;
+  hmCreateSpan(card);
+  if (window.ResizeObserver) new ResizeObserver(() => hmCreateSpan(card)).observe(card.parentNode);
+  const Q = [
+    ['Will LUNC reach $0.0001 by March?', 64, 182000],
+    ['Will BTC close above $50K on Friday?', 41, 96500],
+    ['Will the Terra Classic upgrade pass?', 78, 240000],
+    ['Will Real Madrid win on Sunday?', 55, 61000],
+  ];
+  const typeEl = card.querySelector('.hc-type'), y = card.querySelector('.hc-bar .y'), n = card.querySelector('.hc-bar .n');
+  const py = card.querySelector('.py'), pn = card.querySelector('.pn'), pool = card.querySelector('.hc-pool-v');
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const set = (pct, v) => {
+    y.style.width = pct + '%'; n.style.width = (100 - pct) + '%';
+    py.textContent = pct; pn.textContent = 100 - pct; pool.textContent = Number(v).toLocaleString('en-US');
+  };
+  if (reduced) { typeEl.textContent = Q[0][0]; set(Q[0][1], Q[0][2]); return; }
+  let i = 0;
+  const live = () => card.isConnected && !document.hidden
+    && (document.getElementById('page-home') || {}).classList?.contains('active');
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  (async function loop() {
+    for (;;) {
+      if (!card.isConnected) return;
+      if (!live()) { await wait(1500); continue; }
+      const [q, pct, v] = Q[i++ % Q.length];
+      set(50, 0);
+      for (let k = 1; k <= q.length; k++) { typeEl.textContent = q.slice(0, k); await wait(38); }
+      await wait(350);
+      set(pct, v);
+      await wait(3600);
+      for (let k = q.length; k >= 0; k -= 2) { typeEl.textContent = q.slice(0, k); await wait(14); }
+      await wait(250);
+    }
+  })();
+}
+
 async function renderHomeMarkets() {
   const sec = document.getElementById('home-markets');
   const grid = document.getElementById('home-markets-grid');
@@ -1284,10 +1368,11 @@ async function renderHomeMarkets() {
   // Главная не должна ломаться из-за одного странного рынка: при ошибке
   // блок просто прячется.
   try {
-    grid.innerHTML = shown.length
-      ? shown.map((m) => marketCard(m).replace(`openProphecyMarket(${m.id})`, `mkOpenFromHome(${m.id})`)).join('')
-      : `<div class="hm-empty">No live markets right now.
-          <a href="/markets" onclick="mkOpenFromHome(0);return false">Open the first one</a></div>`;
+    // Мало рынков - рядом карточка «создай свой» на остаток ряда, чтобы
+    // ряд не стоял полупустым и людям было куда нажать.
+    grid.innerHTML = shown.map((m) => marketCard(m).replace(`openProphecyMarket(${m.id})`, `mkOpenFromHome(${m.id})`)).join('')
+      + (shown.length < 4 ? hmCreateCard(!shown.length) : '');
+    hmCreateDemo(grid.querySelector('.hm-create'));
   } catch (e) {
     sec.hidden = true;
     return;

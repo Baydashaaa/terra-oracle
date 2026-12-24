@@ -11,8 +11,10 @@
   var DRAW_WORKER = 'https://oracle-draw.vladislav-baydan.workers.dev';
 
   var PARTNERS = [
-    { name: 'Repeg Club', src: 'assets/img/partners/repegclub.webp', url: 'https://repegclub.com/' },
-    { name: 'Orbit Wire', src: 'assets/img/partners/orbitwire.webp', url: 'https://orbitwire.io/' }
+    { name: 'Repeg Club', src: 'assets/img/partners/repegclub.webp', url: 'https://repegclub.com/', host: 'repegclub.com',
+      about: 'Terra Classic community and NFT tools' },
+    { name: 'Orbit Wire', src: 'assets/img/partners/orbitwire.webp', url: 'https://orbitwire.io/', host: 'orbitwire.io',
+      about: 'Prices and pairs across Terra Classic DEXes' }
   ];
 
   function n(x) { return Number(x || 0).toLocaleString('en-US'); }
@@ -180,10 +182,14 @@
   function paintMarquee() {
     var box = document.getElementById('marquee');
     if (!box) return;
+    // Плитка партнёра: логотип в гнезде, имя, чем занимается, адрес.
     box.innerHTML = '<ul>' + PARTNERS.map(function (p) {
-      var inner = (p.src
-        ? '<img src="' + p.src + '" alt="' + p.name + '" loading="lazy" onerror="this.remove()">'
-        : '') + '<span class="txt">' + p.name + '</span>';
+      var inner = '<span class="pt-logo">' + (p.src
+        ? '<img src="' + p.src + '" alt="" loading="lazy" onerror="this.remove()">' : '') + '</span>'
+        + '<span class="pt-copy"><span class="txt">' + p.name + '</span>'
+        + (p.about ? '<span class="pt-about">' + p.about + '</span>' : '')
+        + (p.host ? '<span class="pt-host">' + p.host + '</span>' : '') + '</span>'
+        + '<span class="pt-go" aria-hidden="true">&#8599;</span>';
       return '<li>' + (p.url
         ? '<a href="' + p.url + '" target="_blank" rel="noopener">' + inner + '</a>'
         : inner) + '</li>';
