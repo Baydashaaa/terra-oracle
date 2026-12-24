@@ -84,7 +84,7 @@
   // не принимаем: возраст тогда не проверить.
   function houseFresh() {
     if (!HOUSE || !HOUSE._at || !(Number(HOUSE.as_of) > 0)) return false;
-    const ttl = Number(HOUSE.ttl) > 0 ? Number(HOUSE.ttl) : 60;
+    const ttl = Math.min(60, Number(HOUSE.ttl) > 0 ? Number(HOUSE.ttl) : 60);   // keeper может сократить срок, но не продлить
     const t = now(), asOf = Number(HOUSE.as_of), got = HOUSE._at / 1000;
     if (asOf > t + 5) return false;
     if (t - asOf >= ttl || t - got >= ttl) return false;
@@ -96,7 +96,7 @@
   }
   // Казна решает один раз за раунд: keeper ставит, когда до старта от 75 до
   // 25 с, а транзакция ещё садится в блок. Поэтому до T-75 оценка условная,
-  // с T-75 до T-15 решение не подтверждено, после T-15 верим только пулу.
+  // с T-75 решение не подтверждено, а начиная ровно с T-15 верим только пулу.
   const HOUSE_DECIDE = 75, HOUSE_LANDED = 15;
   /** 'before' - решение впереди, 'deciding' - не подтверждено, 'past' - окно закрыто. */
   function housePhase(r) {
@@ -252,6 +252,8 @@
    *  по своей политике (houseCover); не закроет - раунд вернёт ставки. */
   function estimate(r, up, amtU) {
     const mine = BigInt(up ? r.up : r.down) + amtU;
+    // The position may arrive before the pool includes its stake.
+    if (mine <= 0n || mine < amtU) return null;
     let other = BigInt(up ? r.down : r.up);
     if (!other) other = houseCover(r.asset, mine, r) || 0n;
     if (!other || !amtU) return null;
@@ -598,19 +600,26 @@
     const [cm, cs] = mmss(r.epoch * R() - now());
     el.querySelector('.ncd').rdText = `closes in ${cm}:${cs}`;
     el.querySelector('.rd-pool').rdHtml = `<span>UP pool <b>${lunc(r.up)}</b></span><span>DOWN pool <b>${lunc(r.down)}</b></span>`;
+    // Своя только что отправленная ставка в пуле появляется с задержкой: для
+    // подсказки считаем её уже стоящей, иначе "вторая сторона пуста" врёт.
+    const own = wallet() ? myRounds().find((p2) => p2.asset === asset && p2.epoch === r.epoch) : null;
+    const u2 = Math.max(u, own ? Number(own.up) : 0), d2 = Math.max(d, own ? Number(own.down) : 0);
     // Одна сторона пустая - казна закроет её за минуту до старта.
-    const empty = u && !d ? 'DOWN' : d && !u ? 'UP' : !u && !d ? 'the other side' : '';
+    const empty = u2 && !d2 ? 'DOWN' : d2 && !u2 ? 'UP' : !u2 && !d2 ? 'the other side' : '';
+    const fills = (empty === 'DOWN' && side === false) || (empty === 'UP' && side === true);
     const houseAt = hm(r.epoch * R() - 60);  // за минуту до старта этого раунда
     // Что ответит казна на эту сторону с этой суммой: её ставка, или отказ,
     // и тогда раунд без соперника вернёт ставки. Говорим это до ставки.
-    const mineU = side === null ? 0n : BigInt(Math.round((side ? u : d) + (amount || 0) * 1e6));
-    const otherEmpty = side !== null && (side ? !d : !u);
+    const mineU = side === null ? 0n : BigInt(Math.round((side ? u2 : d2) + (amount || 0) * 1e6));
+    const otherEmpty = side !== null && (side ? !d2 : !u2);
     const cover = otherEmpty && mineU > 0n ? houseCover(r.asset, mineU, r) : null;
     const phase = housePhase(r);
     const noHouse = otherEmpty && mineU > 0n && cover === 0n;
     const share = cover ? Math.floor(Number((cover * 1000n) / mineU)) / 10 : 0;
     const when = `If the book stays like this, at about ${houseAt}`;
     el.querySelector('.rd-house').rdText = !empty ? ''
+      : fills
+      ? `Nobody on ${empty} yet. Your prediction would take that side, so the round would have both sides and play out.`
       : phase === 'past'
       ? `No house stake in the pool. Unless someone predicts ${empty} before the start, this round will refund when it settles.`
       : phase === 'deciding'
@@ -620,7 +629,7 @@
       : cover
       ? `Nobody on ${empty} yet. ${when} the house takes it with about ${lunc(cover)} LUNC against ${lunc(mineU)} on ${side ? 'UP' : 'DOWN'} (${share}% of your side).`
       : `Nobody on ${empty} yet. A minute before the start the house may take it; if it doesn't, the round refunds.`;
-    el.querySelector('.rd-house').classList.toggle('warn', noHouse || (phase === 'past' && !!empty));
+    el.querySelector('.rd-house').classList.toggle('warn', !fills && (noHouse || (phase === 'past' && !!empty)));
     // What the player pays and gets back, before signing: gross and net of the
     // network tax, the refund case, and gas apart (Nans review, 22 Dec).
     const costEl = el.querySelector('.rd-cost');
@@ -631,7 +640,7 @@
       const parts = [];
       if (winU) {
         const profit = afterTax(winU) - stakeU - GAS_PREDICT_U - GAS_COLLECT_U;
-        parts.push(`If you win: about ${lunc(winU)} LUNC back before tax, ${lunc(afterTax(winU))} after the ${TAX}% network tax, a profit of about ${lunc(profit)} after your stake and gas. Later predictions can change this.`);
+        parts.push(`If you win: about ${lunc(winU)} LUNC back before tax, ${lunc(afterTax(winU))} after the ${TAX}% network tax, ${profit < 0n ? `a net loss of about ${lunc(-profit)}` : `a profit of about ${lunc(profit)}`} after your stake and gas. Later predictions can change this.`);
       }
       const lost = stakeU - afterTax(stakeU) + GAS_PREDICT_U + GAS_COLLECT_U;
       parts.push(`If the round refunds: ${lunc(afterTax(stakeU))} LUNC back (your stake less ${TAX}% tax), so a refund costs you about ${lunc(lost)} LUNC in all, gas included.`);
@@ -746,7 +755,7 @@
     // Таблица по всем активам.
     const total = mine.filter((p) => !p.claimed && Number(p.payout) > 0).reduce((s2, p) => s2 + Number(p.payout), 0);
     el.querySelector('.rd-hist-sum').rdHtml = total
-      ? `<button type="button" class="rd-collect">Collect ${lunc(total)} LUNC</button>` : '';
+      ? `<button type="button" class="rd-collect" title="${lunc(total)} LUNC before the ${TAX}% network tax">Collect ≈ ${lunc(afterTax(BigInt(total)))} LUNC net</button>` : '';
     el.querySelector('.rd-hist-t').rdHtml = shown.length ? `<div class="tr th" role="row"><span>Round</span><span>Your call</span><span>Result</span></div>`
       + shown.map((p) => {
         const st = status(p);
@@ -774,7 +783,8 @@
     if (nextMine) {
       const r = betRound(asset);
       const st = status(nextMine);
-      const est = nextMine.up && !nextMine.down ? estimate({ ...r, up: String(BigInt(r.up) - nextMine.up) }, true, nextMine.up)
+      const est = nextMine.pending ? null
+        : nextMine.up && !nextMine.down ? estimate({ ...r, up: String(BigInt(r.up) - nextMine.up) }, true, nextMine.up)
         : nextMine.down && !nextMine.up ? estimate({ ...r, down: String(BigInt(r.down) - nextMine.down) }, false, nextMine.down) : null;
       inEl.rdHtml = `<div class="l1"><i></i>You're in<em>${st.t}</em></div>
         <div class="l2"><b class="${callCls(nextMine)}">${callText(nextMine)}</b>${est ? `<span>net ≈ ${lunc(afterTax(est))}</span>` : ''}</div>`;
@@ -1082,25 +1092,35 @@
     if (!w) { toast('Connect a wallet first.', 'info'); return; }
     if (side === null || !amount || busy) return;
     const epoch = betEpoch();
+    const mark = { asset, epoch, up: side, uluna: BigInt(Math.round(amount)) * 1000000n };
     busy = true; paintBet();
+    let hash;
     try {
-      const hash = await window.sendExecuteContract(
+      hash = await window.sendExecuteContract(
         w, NET.contract, { predict: { asset, epoch, up: side } },
         [{ denom: 'uluna', amount: String(BigInt(Math.round(amount)) * 1000000n) }],
         `oracle-rounds: ${asset} ${side ? 'up' : 'down'} ${epoch}`, PROPHECY_CHAIN, 400000);
-      if (window.OracleSound) window.OracleSound.play('coin');
-      const mark = { asset, epoch, up: side, uluna: BigInt(Math.round(amount)) * 1000000n, at: now() };
+      mark.at = now();
       pending.push(mark);
-      paintMine();
       const done = (r) => {
         busy = false;
         if (r && r.status === 'failed') { pending = pending.filter((x) => x !== mark); paintBet(); }
         refresh(); refreshMine(); loadBook();
       };
-      if (typeof mkTrack === 'function') await mkTrack(hash, 'Prediction', done);
+      // Start tracking before rendering. Rendering errors cannot undo a broadcast.
+      const hasTrack = typeof mkTrack === 'function';
+      const tracking = hasTrack ? mkTrack(hash, 'Prediction', done) : null;
+      try { paintMine(); } catch (err) { console.warn('Pending position render deferred', err); }
+      try { if (window.OracleSound) window.OracleSound.play('coin'); } catch (err) { /* optional sound */ }
+      if (hasTrack) await tracking;
       else done();
     } catch (e) {
-      busy = false; paintBet();
+      busy = false;
+      if (hash) {
+        toast(`Prediction sent. Check transaction ${hash} before trying again.`, 'info');
+        return;
+      }
+      paintBet();
       toast(/not taking predictions/i.test(e.message) ? 'That round has just started. Try the next one.' : (e.message || 'Transaction failed'), 'err');
     }
   }
