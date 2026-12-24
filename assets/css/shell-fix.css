@@ -585,14 +585,9 @@
 #page-ask #tx-section,
 #page-ask #ask-form{display:block !important}
 
-/* До оплаты форма приглушена, отправка выключена (её выключает
-   ask-shell.js, здесь только вид). */
-#page-ask #ask-form.is-locked .qform{opacity:.62}
-#page-ask #ask-form.is-locked .summary{opacity:.62}
+/* До оплаты форма НЕ приглушается: её заполняют именно в этот момент, и
+   прозрачность гасила текст, поля и выбранную категорию. */
 #page-ask #ask-btn[disabled]{opacity:.45;cursor:not-allowed;box-shadow:none}
-/* заперта только форма, кнопка внизу живая - через неё идёт оплата */
-#page-ask #ask-form.is-locked .summary{opacity:1}
-#page-ask #ask-form.is-locked .summary .ask-go{opacity:1}
 
 /* Категория кнопками во всю ширину: строке нужно место, иначе
    названия налезают друг на друга. */

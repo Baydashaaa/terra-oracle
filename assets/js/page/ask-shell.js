@@ -45,6 +45,21 @@
     syncSummary();
   };
 
+  // Те же иконки и цвета категорий, что на Board (board.js), чтобы вопрос
+  // выглядел одинаково в форме и в ленте.
+  function dressCategories() {
+    var box = $('askChips');
+    if (!box || typeof boardCatIcon !== 'function' || typeof BOARD_CAT_COLORS === 'undefined') return;
+    box.querySelectorAll('button[data-cat]').forEach(function (b) {
+      if (b.querySelector('.cat-ic')) return;
+      var c = b.getAttribute('data-cat'), t = b.textContent.trim();
+      b.style.setProperty('--c', BOARD_CAT_COLORS[c] || BOARD_CAT_COLORS.Other);
+      b.innerHTML = boardCatIcon(c) + '<span></span>' +
+        '<svg class="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      b.querySelector('span').textContent = t;
+    });
+  }
+
   function currentCategory() {
     var input = document.querySelector('#ask-form input[name="category"]');
     return (input && input.value) || '';
@@ -87,6 +102,8 @@
       var on = badge && badge.style.display !== 'none';
       disc.textContent = on ? (($('ask-price-badge-text') || {}).textContent || '') : '';
     }
+    var none = $('askNoBenefit');
+    if (none) none.hidden = !!(badge && badge.style.display !== 'none');
   }
 
   // ---------- одна кнопка на два шага ----------
@@ -180,6 +197,7 @@
     // Тарифы приходят с контракта уже после отрисовки - перечитываем.
     document.addEventListener('oracle:tiers-updated', syncSummary);
 
+    dressCategories();
     syncSummary();
     syncLock();
     paintButton();

@@ -262,16 +262,16 @@ async function updateVerifyBtnPrice(addr) {
     const btnEl   = document.getElementById('verify-btn');
     if (btnEl) {
       const disc = discPct > 0 ? ` (${discPct}% off)` : '';
-      btnEl.textContent = `Pay ${price.toLocaleString()} LUNC & Unlock →${disc}`;
+      btnEl.textContent = `Pay ${price.toLocaleString('en-US')} LUNC & Unlock →${disc}`;
     }
     const nowEl   = document.getElementById('ask-price-now');
     const baseEl  = document.getElementById('ask-price-base');
     const badgeEl = document.getElementById('ask-price-badge');
     const badgeTx = document.getElementById('ask-price-badge-text');
-    if (nowEl) nowEl.innerHTML = 'Your price: <b>' + price.toLocaleString() + ' LUNC</b>';
+    if (nowEl) nowEl.innerHTML = 'Your price: <b>' + price.toLocaleString('en-US') + ' LUNC</b>';
     // Base price is per-tariff, so it can't stay static in the HTML.
     const baseAmtEl = document.getElementById('ask-price-base-amt');
-    if (baseAmtEl) baseAmtEl.textContent = tier.total.toLocaleString();
+    if (baseAmtEl) baseAmtEl.textContent = tier.total.toLocaleString('en-US');
     if (discPct > 0) {
       if (baseEl)  baseEl.style.display = '';
       if (badgeEl) badgeEl.style.display = '';
@@ -358,7 +358,7 @@ async function autoPayAndUnlock() {
     const totalLunc    = tier.poolLeg + (treasuryBase - discountAmt);
 
     const discountLabel = discountAmt > 0
-      ? ` (${discountPct}% off - saved ${discountAmt.toLocaleString()} LUNC)`
+      ? ` (${discountPct}% off - saved ${discountAmt.toLocaleString('en-US')} LUNC)`
       : '';
 
     // Один вызов контракта вместо двух переводов. Контракт видит сумму сам,
@@ -400,7 +400,7 @@ async function autoPayAndUnlock() {
     document.getElementById('verified-wallet-hidden').value = sender;
     savePaidQuestion(txHash, sender, questionRef);
 
-    const luncPaid = totalLunc.toLocaleString();
+    const luncPaid = totalLunc.toLocaleString('en-US');
     if (conf.status === 'confirmed') {
       showTxStatus('success', `✅ Payment confirmed! ${luncPaid} LUNC sent${discountLabel}. Form unlocked.`);
     } else {

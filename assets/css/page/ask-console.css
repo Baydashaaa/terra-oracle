@@ -84,18 +84,18 @@
 
 /* ---------- tiers: wells, the chosen one is a lit raised panel ---------- */
 #page-ask .qtype{
-  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh) !important;border:1px solid transparent !important;
+  background:linear-gradient(180deg,#171939,#101229) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.06) !important;border:1px solid rgba(140,150,240,.26) !important;
   border-radius:16px !important;padding:18px 20px !important;gap:8px !important;overflow:hidden;
   transition:transform .2s ease,box-shadow .2s ease,background .2s ease;
 }
 #page-ask .qtype:hover{transform:translateY(-1px)}
-#page-ask .qtype .k{font:600 10.5px/1 'Space Grotesk',sans-serif;letter-spacing:.22em}
+#page-ask .qtype .k{font:600 12px/1 'Space Grotesk',sans-serif;letter-spacing:.1em;color:#d9ddf7}
 #page-ask .qtype .dot{
-  width:14px;height:14px;border:0;background:#1a1c3c;
+  width:14px;height:14px;border:0;background:#2a2d5c;
   box-shadow:inset 0 1px 2px rgba(0,0,0,.8),0 0 0 1px rgba(140,150,240,.25);
 }
-#page-ask .qtype .amt{font:700 28px/1.05 'Chakra Petch',sans-serif;letter-spacing:.01em;color:#e7e9ff;font-variant-numeric:tabular-nums}
-#page-ask .qtype .plus{font-size:12px;color:#a3e635;font-weight:600}
+#page-ask .qtype .amt{font:700 28px/1.05 'Chakra Petch',sans-serif;letter-spacing:.01em;color:#f3f4ff;font-variant-numeric:tabular-nums}
+#page-ask .qtype .plus{font-size:13px;color:#a3e635;font-weight:600}
 #page-ask .qtype > .note{
   align-self:flex-start;margin-top:4px !important;padding:5px 10px !important;border-radius:99px !important;
   font:600 10px/1.2 'Space Grotesk',sans-serif !important;letter-spacing:.14em;text-transform:uppercase;
@@ -127,7 +127,7 @@
   box-shadow:var(--ak-panel-sh) !important;padding:18px 20px !important;
 }
 #page-ask .benefit img{border-radius:14px;padding:6px;box-sizing:border-box;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
-#page-ask .benefit .t{font:600 10.5px/1.2 'Space Grotesk',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#c3c9ee}
+#page-ask .benefit .t{font:700 15px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;text-transform:none;color:#f3f4ff}
 #page-ask .benefit .final{border-top:0 !important;margin-top:14px;padding:12px 14px !important;border-radius:12px;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
 #page-ask .benefit .final b{
   font:700 24px/1 'Chakra Petch',sans-serif;
@@ -141,7 +141,7 @@
 }
 #page-ask .askv-chip{
   margin:0;border:0 !important;border-radius:9px !important;padding:9px 12px !important;text-align:center;
-  font:500 11.5px/1.2 'Space Grotesk',sans-serif !important;color:#cdd3f2 !important;
+  font:500 13px/1.2 'Space Grotesk',sans-serif !important;color:#eef0ff !important;
   background:linear-gradient(90deg,rgba(var(--ak-amber),.16),rgba(var(--ak-amber),.04)) !important;
 }
 #page-ask .askv-chip.p{background:linear-gradient(90deg,rgba(139,92,246,.26),rgba(139,92,246,.06)) !important}
@@ -154,51 +154,61 @@
   box-shadow:var(--ak-panel-sh) !important;
 }
 #page-ask .qform .field > label{
-  display:block;margin-bottom:10px;font:600 10.5px/1.2 'Space Grotesk',sans-serif !important;
-  letter-spacing:.22em !important;text-transform:uppercase !important;color:#c3c9ee !important;
+  display:block;margin-bottom:11px;font:700 15px/1.2 'Chakra Petch',sans-serif !important;
+  letter-spacing:.02em !important;text-transform:none !important;color:#f3f4ff !important;
 }
-#page-ask .qform .field > label .opt{letter-spacing:.06em;text-transform:none;font-weight:500}
+#page-ask .qform .field > label .opt{margin-left:6px;font:500 12.5px/1.2 'Space Grotesk',sans-serif;letter-spacing:0;color:#b3bbe2}
 
-/* category: keycaps on a well; the chosen one is pressed and lit */
+/* category: a grid of tiles with the Board's icons; the chosen one is filled
+   with its own colour, framed and ticked */
 #page-ask .chips.wide{
-  justify-content:flex-start !important;padding:12px !important;border:0 !important;border-radius:14px;
-  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh);
+  display:grid !important;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px !important;padding:0 !important;border:0 !important;
+  background:none !important;box-shadow:none;
 }
 #page-ask .chips.wide button{
-  border:0 !important;border-radius:10px !important;color:#d4d9f5 !important;font-weight:600 !important;
-  background:var(--ak-cap) !important;box-shadow:var(--ak-cap-sh) !important;
-  transition:transform .12s ease,box-shadow .12s ease,color .12s;
+  --c:150,160,185;display:grid;grid-template-columns:32px minmax(0,1fr) 20px;align-items:center;gap:12px;
+  min-height:54px;padding:8px 14px 8px 12px !important;border:1px solid rgba(140,150,240,.24) !important;border-radius:13px !important;
+  text-align:left;white-space:normal !important;font:600 14px/1.25 'Space Grotesk',sans-serif !important;color:#eef0ff !important;
+  background:linear-gradient(180deg,#1f2150,#171939) !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.07) !important;
+  transition:border-color .15s ease,background .15s ease;
 }
-#page-ask .chips.wide button:hover{color:#fff !important;transform:translateY(-1px)}
+#page-ask .field:has(> .chips.wide){margin-bottom:24px}
+#page-ask .chips.wide .cat-ic{display:block;width:32px;height:32px}
+#page-ask .chips.wide .ok{width:20px;height:20px;padding:4px;box-sizing:border-box;border-radius:50%;color:#0b0c22;background:rgb(var(--c));visibility:hidden}
+#page-ask .chips.wide button:hover{border-color:rgba(var(--c),.75) !important}
 #page-ask .chips.wide button[aria-pressed="true"]{
-  color:#fff !important;background:var(--ak-key) !important;transform:translateY(1px);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -2px 0 rgba(0,0,0,.25),0 1px 0 #3d1a8a,0 0 18px -4px rgba(139,92,246,.9) !important;
+  color:#fff !important;border-color:rgb(var(--c)) !important;
+  background:linear-gradient(180deg,rgba(var(--c),.42),rgba(var(--c),.24)),#171939 !important;
+  box-shadow:inset 0 0 0 1px rgb(var(--c)),inset 0 1px 0 rgba(255,255,255,.14) !important;
 }
+#page-ask .chips.wide button[aria-pressed="true"] .ok{visibility:visible}
+#page-ask .chips.wide button:focus-visible{outline:2px solid #c4a6ff;outline-offset:2px}
 
 /* question + tags: recessed wells */
 #page-ask #ask-message,
 #page-ask .tag-input-wrap,
 #page-ask .extra input[type=text],
 #page-ask .polls input{
-  background:var(--ak-well) !important;box-shadow:var(--ak-well-sh) !important;border:1px solid transparent !important;
-  border-radius:14px !important;transition:box-shadow .2s ease;
+  background:#0d0f29 !important;box-shadow:inset 0 2px 5px rgba(0,0,0,.45) !important;border:1px solid rgba(150,160,245,.34) !important;
+  border-radius:14px !important;color:#f3f4ff !important;transition:border-color .2s ease;
 }
 #page-ask .tag-input-wrap .tag-input{background:none !important;box-shadow:none !important;border:0 !important}
 #page-ask #ask-message:focus,
 #page-ask .tag-input-wrap:focus-within,
 #page-ask .extra input[type=text]:focus,
 #page-ask .polls input:focus{
-  outline:0;box-shadow:var(--ak-well-sh),0 0 0 1px rgba(168,130,255,.6),0 0 22px -6px rgba(139,92,246,.7) !important;
+  outline:0;border-color:#a882ff !important;box-shadow:inset 0 2px 5px rgba(0,0,0,.45),0 0 0 1px #a882ff !important;
 }
 #page-ask .tag-suggestion{
   border:0 !important;border-radius:8px !important;background:rgba(34,211,238,.08) !important;
-  box-shadow:inset 0 0 0 1px rgba(34,211,238,.28);color:#8fe7f5 !important;transition:background .15s;
+  box-shadow:inset 0 0 0 1px rgba(34,211,238,.4);color:#b4f1fb !important;font-size:12.5px !important;padding:6px 10px !important;transition:background .15s;
 }
 #page-ask .tag-suggestion:hover{background:rgba(34,211,238,.18) !important}
-#page-ask .tag-suggestions .lbl{letter-spacing:.18em;text-transform:uppercase;font-size:10px}
+#page-ask .tag-suggestions .lbl{letter-spacing:0;text-transform:none;font-size:12.5px;color:#c3c9ea}
 
 #page-ask .extra{border-top:1px solid rgba(140,150,240,.12) !important}
-#page-ask .extra summary{font-weight:600}
+#page-ask .extra summary{font-weight:600;font-size:14.5px;color:#f3f4ff}
+#page-ask .extra summary .opt,#page-ask .extra summary em{color:#b3bbe2 !important;font-size:12.5px}
 #page-ask .extra summary::before{
   border:0 !important;border-radius:8px !important;color:#e6e0ff !important;
   background:var(--ak-cap);box-shadow:var(--ak-cap-sh);
@@ -207,7 +217,7 @@
 
 /* ---------- summary + the main key ---------- */
 #page-ask .summary img{border-radius:16px;padding:8px;box-sizing:border-box;background:var(--ak-well);box-shadow:var(--ak-well-sh)}
-#page-ask .summary .t{font:600 10.5px/1.2 'Space Grotesk',sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#c3c9ee}
+#page-ask .summary .t{font:700 15px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;text-transform:none;color:#f3f4ff}
 #page-ask .summary .price b{
   font:700 28px/1 'Chakra Petch',sans-serif;
   background:linear-gradient(180deg,#fff6d6 0%,#ffd76a 55%,#d9a63c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
@@ -227,7 +237,14 @@
 #page-ask .ask-go:hover:not([disabled]){transform:translateY(-1px)}
 #page-ask .ask-go:active:not([disabled]){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(0,0,0,.25),0 1px 0 #3d1a8a !important}
 #page-ask .ask-go[disabled]::after{display:none}
-#page-ask .ask-foot{font-size:11px;color:#98a3cc}
+#page-ask .ask-foot{font-size:12.5px;color:#b3bbe2}
+#page-ask ::placeholder{color:#a3acd6;opacity:1}
+#page-ask #ask-message{font-size:15px;line-height:1.55}
+#page-ask .count{color:#c3c9ea;font-size:12.5px}
+#page-ask .summary .line{font-size:13.5px;color:#d3d8f3}
+#page-ask .benefit .r.none{letter-spacing:0;font-size:12.5px;line-height:1.45;color:#c3c9ea}
+#page-ask .benefit .r.none[hidden]{display:none}
+#page-ask .benefit .final{color:#d3d8f3}
 
 @media (prefers-reduced-motion:reduce){#page-ask .ask-go::after{animation:none;display:none}}
 
@@ -244,8 +261,14 @@
   #page-ask .step-h{font-size:16px}
   #page-ask .step-h .n{width:30px;height:30px}
   #page-ask .qtype .amt{font-size:24px}
-  #page-ask .chips.wide{padding:10px !important}
+  #page-ask .chips.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #page-ask .chips.wide button:last-child:nth-child(odd){grid-column:1 / -1}
 }
 @media (max-width:520px){
   #page-ask .askv-split{grid-template-columns:1fr}
+}
+@media (max-width:520px){
+  #page-ask .chips.wide button{grid-template-columns:26px minmax(0,1fr);gap:9px;padding:8px 9px !important;font-size:13px !important;min-height:52px}
+  #page-ask .chips.wide .cat-ic{width:26px;height:26px}
+  #page-ask .chips.wide .ok{display:none}
 }
