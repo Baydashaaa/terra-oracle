@@ -59,7 +59,6 @@
   <link rel="stylesheet" href="assets/css/page/global-search.css?v=84387a298e">
   <link rel="stylesheet" href="assets/css/page/wallet-profile.css?v=cd29603684">
   <link rel="stylesheet" href="assets/css/page/board.css?v=5202ad4b44">
-  <link rel="stylesheet" href="assets/css/page/board-cats.css?v=202611180900">
   <link rel="stylesheet" href="assets/css/page/mobile.css?v=0f61707a03">
   <link rel="stylesheet" href="assets/css/page/ui-fix.css?v=1">
   <link rel="stylesheet" href="assets/css/mod-cards.css?v=0282dba481">
@@ -70,6 +69,7 @@
   <link rel="stylesheet" href="assets/css/page/about-console.css?v=fbcc1dbc5d">
   <link rel="stylesheet" href="assets/css/page/home-polish.css?v=4fa4b349ce">
   <link rel="stylesheet" href="assets/css/page/wallet-cta.css?v=563b000076">
+  <link rel="stylesheet" href="assets/css/page/board-console.css?v=a92391f2e6">
   <script src="assets/js/seasonal.js?v=4e7c2e0048"></script>
   <script src="assets/js/seasonal-thanksgiving.js?v=73e5617729"></script>
   <script src="assets/js/page/hero-slider.js?v=95f4a7049f" defer></script>
@@ -452,7 +452,7 @@
 <div class="page" id="page-board" style="min-height:60vh;">
  <div class="bd-head">
   <div>
-   <h2 class="bd-title" id="board-title">Active Questions</h2>
+   <h2 class="bd-title" id="board-title">COMMUNITY <em>BOARD</em></h2>
    <div class="bd-count" id="board-count">Loading...</div>
   </div>
   <!-- Ask живёт кнопкой внутри своего места, а не в меню. -->
@@ -478,7 +478,12 @@
    <div class="bd-sort" role="tablist" aria-label="Sort">
     <button class="vote-tab active" id="sort-new" onclick="setBoardSort('new')"><svg viewBox="0 0 24 24" fill="none" stroke="#00D4FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10.6 3.6l1.5 3.8 3.8 1.5-3.8 1.5-1.5 3.8-1.5-3.8L5.3 8.9l3.8-1.5z"/><path d="M17.6 14.4v4.4M15.4 16.6h4.4"/></svg>Latest</button>
     <button class="vote-tab" id="sort-hot" onclick="setBoardSort('hot')"><svg viewBox="0 0 24 24" fill="none" stroke="#FFA53D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.6c3.2 0 5.7-2.2 5.7-5.3 0-3.6-2.9-5.6-4.2-9.6-2 1.6-3 3.3-3 5 0 1.2.5 2 .5 2.9 0 .9-.7 1.6-1.6 1.6-.85 0-1.45-.55-1.65-1.45-1 1.2-1.55 2.6-1.55 4.05 0 3 2.5 4.8 5.75 4.8z"/></svg>Trending</button>
-    <button class="vote-tab" id="sort-unanswered" onclick="setBoardSort('unanswered')"><svg viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.2c0 3.7-3.8 6.8-8.5 6.8-1 0-2-.14-2.95-.4L3.9 19.8l1.55-3.35C4.2 15.15 3.4 13.3 3.4 11.2c0-3.75 3.85-6.8 8.55-6.8s8.55 3.05 8.55 6.8z"/></svg>Unanswered</button>
+   </div>
+   <div class="bd-status" role="group" aria-label="Status">
+    <button type="button" class="active" data-status="all">All<em></em></button>
+    <button type="button" data-status="waiting"><i></i>Needs an answer<em></em></button>
+    <button type="button" data-status="answered"><i></i>Answered<em></em></button>
+    <button type="button" data-status="solved"><i></i>Solved<em></em></button>
    </div>
   </div>
 
@@ -1895,7 +1900,7 @@
        Тот же порядок продублирован в dev/_verify_split.cjs -->
   <script src="assets/js/app/core.js?v=3c81ede9d0"></script>
   <script src="assets/js/app/nav.js?v=7a04b2abe8"></script>
-  <script src="assets/js/app/board.js?v=8bafb8e106"></script>
+  <script src="assets/js/app/board.js?v=45b5b66753"></script>
   <script src="assets/js/app/ask.js?v=d1c0fe75e1"></script>
   <script src="assets/js/app/sign.js?v=1b041503b5"></script>
   <script src="assets/js/app/wallet.js?v=072eb9ad16"></script>
@@ -1903,7 +1908,7 @@
   <script src="assets/js/app/chat.js?v=b354d79fea"></script>
   <script src="assets/js/app/vote.js?v=a458b9164c"></script>
   <script src="assets/js/contract-exec.js?v=372e08461b"></script>
-  <script src="assets/js/app/markets.js?v=8fac72bcba"></script>
+  <script src="assets/js/app/markets.js?v=6372ade555"></script>
   <script src="assets/js/app/markets-create.js?v=990b95ce22"></script>
   <script src="assets/js/app/markets-catalog.js?v=5300c24ef1"></script>
   <script src="assets/js/app/markets-court.js?v=698c05361d"></script>
@@ -1915,7 +1920,7 @@
   <script src="assets/js/app/markets-paywith.js?v=18db5fb80b"></script>
   <script src="assets/js/app/rounds.js?v=09335b0900"></script>
   <script src="assets/js/app/hooks.js?v=964ff0ca9b"></script>
-  <script src="assets/js/profile.js?v=aef0d7091b"></script>
+  <script src="assets/js/profile.js?v=2c0608a019"></script>
   <script src="assets/js/reputation.js?v=200c09ead0"></script>
 <script src="assets/js/page/mobile-nav.js?v=bd44329740"></script>
 

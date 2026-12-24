@@ -139,10 +139,42 @@ function boardCategories() {
 }
 
 function boardMatchesFilter(q) {
-  if (boardFilter === 'all') return true;
-  const c = q.category || '';
-  if (boardFilter === 'Other') return c === 'Other' || boardCategories().indexOf(c) < 0;
-  return c === boardFilter;
+  return boardFilter === 'all' || boardCatKey(q) === boardFilter;
+}
+
+// Категория вопроса для фильтра и счётчиков: та же, что на плашке. Раньше
+// вопрос с эмодзи в категории носил плашку Validator Issue, а фильтр
+// относил его в Other.
+function boardCatKey(q) {
+  const c = String(q.category || '').replace(/^[^A-Za-z]+/, '').trim();
+  return boardCategories().indexOf(c) >= 0 ? c : boardCatOf(q.category);
+}
+
+// Состояние вопроса: solved - автор принял ответ, answered - ответы есть,
+// waiting - ответов ещё нет.
+let boardStatus = 'all';
+const BOARD_STATUS = {
+  solved:   { label: 'Solved' },
+  answered: { label: 'Answered' },
+  waiting:  { label: 'Needs an answer' },
+};
+function questionStatus(q) {
+  if (q.chosenAnswerId && q.answers.some(a => a.id === q.chosenAnswerId)) return 'solved';
+  return q.answers.length ? 'answered' : 'waiting';
+}
+function setBoardStatus(s) {
+  boardStatus = BOARD_STATUS[s] ? s : 'all';
+  renderBoard();
+}
+function paintBoardStatus(pool) {
+  const n = { all: pool.length, solved: 0, answered: 0, waiting: 0 };
+  pool.forEach(q => { n[questionStatus(q)]++; });
+  document.querySelectorAll('#page-board [data-status]').forEach(b => {
+    const k = b.getAttribute('data-status'), on = k === boardStatus;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const c = b.querySelector('em'); if (c) c.textContent = n[k];
+  });
 }
 
 function markBoardFilter() {
@@ -156,9 +188,19 @@ function renderBoardCategories() {
   const cats = boardCategories();
   if (!cats.length) return;
   box.dataset.built = '1';
-  box.innerHTML = '<button type="button" class="vote-tab" data-filter="all">All</button>' +
-    cats.map(c => `<button type="button" class="vote-tab" data-filter="${escHtml(c)}" style="--c:${BOARD_CAT_COLORS[c] || '124,58,237'}">${escHtml(c)}</button>`).join('');
+  box.innerHTML = '<button type="button" class="bd-cat" data-filter="all"><i></i><span>All categories</span><em></em></button>' +
+    cats.map(c => `<button type="button" class="bd-cat" data-filter="${escHtml(c)}" style="--c:${BOARD_CAT_COLORS[c] || '124,58,237'}"><i></i><span>${escHtml(c)}</span><em></em></button>`).join('');
   markBoardFilter();
+}
+
+function paintBoardCatCounts() {
+  const n = {};
+  questions.forEach(q => { const k = boardCatKey(q); n[k] = (n[k] || 0) + 1; });
+  document.querySelectorAll('#page-board .bd-cat').forEach(b => {
+    const k = b.getAttribute('data-filter'), v = k === 'all' ? questions.length : (n[k] || 0);
+    b.querySelector('em').textContent = v;
+    b.classList.toggle('zero', !v);
+  });
 }
 
 function setBoardFilter(cat) {
@@ -170,9 +212,18 @@ function setBoardFilter(cat) {
 document.addEventListener('click', e => {
   const b = e.target.closest('#page-board [data-filter]');
   if (b) setBoardFilter(b.getAttribute('data-filter'));
+  const st = e.target.closest('#page-board [data-status]');
+  if (st) setBoardStatus(st.getAttribute('data-status'));
 });
 
+function resetBoardFilters() {
+  boardFilter = 'all'; boardStatus = 'all';
+  markBoardFilter();
+  clearSearch();
+}
+
 function setBoardSort(s) {
+  if (s === 'unanswered') { setBoardStatus('waiting'); return; }   // раньше это была сортировка
   boardSort = s;
   document.querySelectorAll('[id^="sort-"]').forEach(b => b.classList.remove('active'));
   document.getElementById('sort-' + s)?.classList.add('active');
@@ -198,55 +249,66 @@ function pollLeftText(sec) {
   return Math.max(1, m) + 'm';
 }
 
-function pollDateText(ts) {
-  const d = new Date(ts * 1000);
-  return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+// Раскрытые закрытые опросы - по id вопроса.
+const _pollOpen = new Set();
+function togglePoll(qid) {
+  if (_pollOpen.has(qid)) _pollOpen.delete(qid); else _pollOpen.add(qid);
+  renderBoard();
 }
 
-function renderPoll(q, qi) {
+function boardDate(ts) {
+  const d = new Date(Number(ts) * 1000);
+  return isNaN(d) || !ts ? '' : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// Опрос. Идущий показан целиком: в нём голосуют. Закрытый в ленте свёрнут
+// в одну строку с итогом и раскрывается по клику; в окне вопроса раскрыт.
+function renderPoll(q, qi, full) {
   const poll = q.poll;
-  const totalVotes = poll.reduce((s, o) => s + (o.votes || 0), 0);
+  const total = poll.reduce((n, o) => n + (o.votes || 0), 0);
+  const pctOf = o => total > 0 ? Math.round((o.votes || 0) / total * 100) : 0;
   const st = pollState(q);
   const myVote = st.voted ? q.myPollVote : null;   // -1 = voted, option unknown on this device
   const locked = st.closed || st.voted;
+  const top = Math.max.apply(null, poll.map(o => o.votes || 0));
+  const lead = poll.filter(o => (o.votes || 0) === top);
+  const votes = total + ' vote' + (total !== 1 ? 's' : '');
+  const qid = escHtml(String(q.id));
+  const chev = '<svg class="pl-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
-  let status;
-  if (st.closed) {
-    status = '<span style="color:#ff8a8a;border:1px solid rgba(255,96,96,0.35);background:rgba(255,96,96,0.08);padding:1px 7px;border-radius:4px;">Closed</span>' +
-      '<span style="color:var(--muted);">Ended ' + pollDateText(st.end) + '</span>';
-  } else {
-    status = '<span style="color:#66ffaa;border:1px solid rgba(102,255,170,0.35);background:rgba(102,255,170,0.08);padding:1px 7px;border-radius:4px;">Open</span>' +
-      (st.end ? '<span style="color:var(--muted);">Ends in ' + pollLeftText(st.left) + '</span>' : '');
-  }
-  if (st.voted) status += '<span style="color:var(--accent);">&#10003; You voted</span>';
-
-  let optionsHtml = '';
-  for (let oi = 0; oi < poll.length; oi++) {
-    const opt = poll[oi];
-    const pct = totalVotes > 0 ? Math.round((opt.votes || 0) / totalVotes * 100) : 0;
-    const mine = myVote === oi;
-    const border = mine ? 'rgba(84,147,247,0.6)' : 'rgba(255,255,255,0.08)';
-    const bg = mine ? 'rgba(84,147,247,0.12)' : 'rgba(255,255,255,0.03)';
-    const textColor = mine ? 'var(--accent)' : 'var(--text)';
-    optionsHtml += '<div style="margin-bottom:6px;">' +
-      '<button type="button" onclick="votePoll(' + qi + ',' + oi + ')"' + (locked ? ' disabled aria-disabled="true"' : '') +
-      ' title="' + (st.closed ? 'This poll is closed' : st.voted ? 'You already voted' : 'Vote for this option') + '"' +
-      ' style="width:100%;text-align:left;padding:8px 12px;border-radius:8px;border:1px solid ' + border + ';background:' + bg + ';cursor:' + (locked ? 'default' : 'pointer') + ';position:relative;overflow:hidden;">' +
-      '<div style="position:absolute;left:0;top:0;height:100%;width:' + pct + '%;background:rgba(84,147,247,0.08);border-radius:8px;transition:width 0.4s;"></div>' +
-      '<div style="position:relative;display:flex;justify-content:space-between;align-items:center;">' +
-      '<span style="font-size:12px;color:' + textColor + ';">' + escHtml(opt.text) + '</span>' +
-      '<span style="font-size:11px;color:var(--muted);">' + pct + '% · ' + (opt.votes || 0) + '</span>' +
-      '</div></button></div>';
+  if (st.closed && !full && !_pollOpen.has(String(q.id))) {
+    const result = !total ? '<span class="pl-res none">No votes</span>'
+      : lead.length > 1 ? '<span class="pl-res">Tie at ' + pctOf(lead[0]) + '%</span>'
+      : '<span class="pl-res"><b>' + pctOf(lead[0]) + '%</b> ' + escHtml(lead[0].text) + '</span>';
+    return '<button type="button" class="pl pl-strip" aria-expanded="false" data-poll-toggle="' + qid + '">' +
+      '<span class="pl-k">Poll result</span>' + result +
+      '<span class="pl-mini" aria-hidden="true">' + (total ? poll.map(o => '<i class="' + (o === lead[0] && lead.length === 1 ? 'top' : '') + '" style="flex:' + (o.votes || 0) + '"></i>').join('') : '') + '</span>' +
+      '<span class="pl-n">' + votes + '</span>' + chev + '</button>';
   }
 
-  return '<div class="poll-section" style="margin:10px 0;border:1px solid rgba(84,147,247,0.2);border-radius:10px;padding:12px;background:rgba(84,147,247,0.04);' + (st.closed ? 'opacity:0.85;' : '') + '">' +
-    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:10px;letter-spacing:0.08em;margin-bottom:8px;">' +
-    '<span style="color:var(--accent);">COMMUNITY POLL</span>' + status + '</div>' +
-    optionsHtml +
-    '<div style="font-size:10px;color:var(--muted);margin-top:4px;">' + totalVotes + ' vote' + (totalVotes !== 1 ? 's' : '') + ' total' +
-    (st.closed ? ' · final result' : '') + '</div>' +
-    '</div>';
+  const state = st.closed
+    ? '<span class="pl-st">Closed' + (st.end ? ' ' + boardDate(st.end) : '') + '</span>'
+    : '<span class="pl-st open"><i></i>Open' + (st.end ? ' - ' + pollLeftText(st.left) + ' left' : '') + '</span>';
+
+  return '<div class="pl pl-full poll-section' + (st.closed ? ' closed' : '') + '">' +
+    '<div class="pl-h"><span class="pl-k">' + (st.closed ? 'Poll result' : 'Community poll') + '</span>' + state +
+    (st.voted ? '<span class="pl-you">&#10003; You voted</span>' : '') +
+    '<span class="pl-n">' + votes + '</span>' +
+    (st.closed && !full ? '<button type="button" class="pl-hide" aria-expanded="true" aria-label="Collapse poll" data-poll-toggle="' + qid + '">' + chev + '</button>' : '') +
+    '</div>' +
+    poll.map((o, oi) => {
+      const cls = (st.closed && total && lead.length === 1 && o === lead[0] ? ' top' : '') + (myVote === oi ? ' mine' : '');
+      return '<button type="button" class="pl-o' + cls + '" onclick="votePoll(' + qi + ',' + oi + ')"' + (locked ? ' disabled' : '') +
+        ' title="' + (st.closed ? 'This poll is closed' : st.voted ? 'You already voted' : 'Vote for this option') + '">' +
+        '<span class="pl-f" style="width:' + pctOf(o) + '%"></span>' +
+        '<span class="pl-t">' + escHtml(o.text) + '</span><span class="pl-v"><b>' + pctOf(o) + '%</b>' + (o.votes || 0) + '</span></button>';
+    }).join('') + '</div>';
 }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-poll-toggle]');
+  if (b) togglePoll(b.getAttribute('data-poll-toggle'));
+});
 
 async function votePoll(qi, optionIdx) {
   if (!(globalWalletAddress || connectedAddress)) { alert('Connect wallet to vote'); return; }
@@ -336,9 +398,8 @@ function renderBoard() {
   _renderQModal();
   _tryDeepQuestion();
 
-  let filtered = boardFilter === 'all'
-    ? [...questions]
-    : questions.filter(boardMatchesFilter);
+  paintBoardCatCounts();
+  let filtered = questions.filter(boardMatchesFilter);
 
   if (boardSearch) {
     const searchTag = boardSearch.startsWith('#') ? boardSearch.slice(1) : null;
@@ -352,8 +413,11 @@ function renderBoard() {
     );
   }
 
+  // счётчики статусов - по тому, что осталось после категории и поиска
+  paintBoardStatus(filtered);
+  if (boardStatus !== 'all') filtered = filtered.filter(q => questionStatus(q) === boardStatus);
+
   if (boardSort === 'hot') filtered.sort((a,b) => (b.votes + b.answers.length*2) - (a.votes + a.answers.length*2));
-  else if (boardSort === 'unanswered') filtered = filtered.filter(q => q.answers.length === 0);
   else filtered.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
 
   // Priority questions float to the top while their 24h pin is still live.
@@ -364,12 +428,19 @@ function renderBoard() {
   filtered = [...filtered.filter(isPinned), ...filtered.filter(q => !isPinned(q))];
   startPinTicker();
 
-  count.textContent = filtered.length + ' open question' + (filtered.length !== 1 ? 's' : '');
+  const _solved = questions.filter(q => questionStatus(q) === 'solved').length;
+  const _wait = questions.filter(q => questionStatus(q) === 'waiting').length;
+  count.textContent = questions.length + ' question' + (questions.length !== 1 ? 's' : '') +
+    (_solved ? ' \u00b7 ' + _solved + ' solved' : '') +
+    (_wait ? ' \u00b7 ' + _wait + ' waiting for an answer' : '');
 
   if (filtered.length === 0) {
-    list.innerHTML = boardSearch
-      ? `<div class="empty-state"><div class="empty-icon">🔍</div><div class="empty-text">No questions match "<strong>${escHtml(boardSearch)}</strong>".<br><span style="font-size:11px;opacity:0.6;">Try different keywords</span></div></div>`
-      : `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">No questions here yet.<br>Be the first to ask!</div></div>`;
+    const why = boardSearch ? 'No questions match \u201c' + escHtml(boardSearch) + '\u201d'
+      : boardStatus === 'waiting' ? 'Every question here has an answer'
+      : questions.length ? 'No questions with these filters' : 'No questions yet';
+    list.innerHTML = '<div class="bd-empty"><b>' + why + '</b>' +
+      (questions.length ? '<button type="button" onclick="resetBoardFilters()">Show all questions</button>'
+        : '<button type="button" onclick="showPage(\'ask\')">Ask the first one</button>') + '</div>';
     return;
   }
 
@@ -410,11 +481,11 @@ function _qCardHTML(q, qi, realQi, mode) {
   const answersView = inModal
     ? q.answers.map((a, ai) => [a, ai]).sort((x, y) => (y[0].id === q.chosenAnswerId) - (x[0].id === q.chosenAnswerId))
     : q.answers.map((a, ai) => [a, ai]);
+  const status = questionStatus(q);
+  const best = status === 'solved' ? q.answers.find(a => a.id === q.chosenAnswerId) : null;
+  const paid = Number(q.paymentAmount) || 0;
   return `
-    <div class="q-card qc2 qc2-cat${isPinned(q) ? ' q-card--pinned' : ''}${(q.open || inModal) ? ' is-open' : ''}${inModal ? ' qc2-modal' : ''}" id="${inModal ? 'qmodal-card' : 'qcard-' + qi}" data-qi="${realQi}" style="--qc:${BOARD_CAT_COLORS[boardCatOf(q.category)]}">
-      <!-- the category, written large behind the card, in its colour -->
-      <span class="qc2-wm" aria-hidden="true">${escHtml(boardCatOf(q.category).split(' / ')[0])}</span>
-
+    <div class="q-card qc2 st-${status}${isPinned(q) ? ' q-card--pinned' : ''}${(q.open || inModal) ? ' is-open' : ''}${inModal ? ' qc2-modal' : ''}" id="${inModal ? 'qmodal-card' : 'qcard-' + qi}" data-qi="${realQi}" style="--qc:${BOARD_CAT_COLORS[boardCatOf(q.category)]}">
       <!-- Левый столбец: голос. Стрелка одна - в модели вопроса только
            счётчик votes и флаг voted, минуса нет. Рисовать неработающую
            стрелку вниз не стали. -->
@@ -428,8 +499,9 @@ function _qCardHTML(q, qi, realQi, mode) {
       <div class="qc2-body">
         <div class="qc2-chips">
           ${isPinned(q) ? `<span class="badge-pin">Priority</span><span class="pin-timer"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.2V12l3.4 2"/></svg><span class="pin-time" data-pin-until="${q.pinnedUntil}">${pinTimeLeft(q.pinnedUntil - _nowSec)}</span></span>` : ''}
-          <span class="q-category">${escHtml(q.category)}</span>
-          ${q.tags && q.tags.length ? q.tags.map(t => `<span class="q-tag ${boardSearch === '#'+t || boardSearch === t ? 'active-tag' : ''}" data-q-tag="${escHtml(t)}">${escHtml(t)}</span>`).join('') : ''}
+          <span class="q-category"><i></i>${escHtml(String(q.category || '').replace(/^[^A-Za-z]+/, '') || 'Other')}</span>
+          ${q.tags && q.tags.length ? q.tags.map(t => `<span class="q-tag ${boardSearch === '#'+t || boardSearch === t ? 'active-tag' : ''}" data-q-tag="${escHtml(t)}">#${escHtml(t)}</span>`).join('') : ''}
+          <span class="qc2-st">${status === 'solved' ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : '<i></i>'}${BOARD_STATUS[status].label}</span>
         </div>
 
         <div class="qc2-title">${(() => {
@@ -440,35 +512,30 @@ function _qCardHTML(q, qi, realQi, mode) {
         })()}</div>
 
         ${(() => {
-          // Вторая строка по цепочке: ссылка-подтверждение, если есть;
-          // иначе начало принятого ответа; если нет ни того ни другого -
-          // строки нет вовсе. Своего поля с описанием у вопроса нет.
           const u = q.evidence ? safeUrl(q.evidence) : null;
-          if (u) {
-            const shown = u.length > 58 ? u.slice(0, 58) + '\u2026' : u;
-            return `<a class="qc2-sub qc2-ev" href="${escHtml(u)}" target="_blank" rel="noopener nofollow">${escHtml(shown)}</a>`;
-          }
-          const best = q.chosenAnswerId ? q.answers.find(a => a.id === q.chosenAnswerId) : null;
-          if (best && best.text) {
-            const t = best.text.length > 120 ? best.text.slice(0, 120) + '\u2026' : best.text;
-            return `<div class="qc2-sub">${escHtml(t)}</div>`;
-          }
-          return '';
+          if (!u) return '';
+          const shown = u.replace(/^https?:\/\//, '').replace(/\/$/, '');
+          return `<a class="qc2-sub qc2-ev" href="${escHtml(u)}" target="_blank" rel="noopener nofollow">${escHtml(shown.length > 58 ? shown.slice(0, 58) + '\u2026' : shown)}</a>`;
         })()}
+
+        ${best && !inModal && !q.open ? `<div class="qc2-best">
+          <span class="qc2-best-h">Accepted answer by <b data-profile="${escHtml(best.wallet || '')}">${best.isAdmin ? 'Admin' : _getDisplayName(best.wallet, best.alias)}</b></span>
+          <p>${escHtml(best.text)}</p></div>` : ''}
 
         <div class="qc2-meta">
           ${q.isAdmin ? `<span class="badge-admin">\u{1F6E1}\uFE0F Admin</span>` : `${_getProfileAvatar(q.wallet) ? `<img class="qc2-ava" src="${getProfileAvatar(q.wallet)}" alt="">` : ''}<span class="q-alias" data-profile="${escHtml(q.wallet || '')}">${_getDisplayName(q.wallet, q.alias)}</span>`}
           ${!q.isAdmin && q.wallet && window._walletScores ? getRankBadgeHTML(window._walletScores[q.wallet] || 0) : (q.title && !q.isAdmin ? `<span class="badge-title">${escHtml(q.title)}</span>` : '')}
-          <span class="qc2-dot">\u00b7</span><span class="qc2-time">${escHtml(q.time)}</span>
-          <span class="qc2-id">${escHtml(q.id)}</span>
+          <span class="qc2-time">${boardDate(q.createdAt) || escHtml(q.time)}</span>
+          ${paid ? `<span class="qc2-paid" title="Paid on chain for this question"><img src="assets/img/lunc.webp" alt="" width="14" height="14">${paid.toLocaleString('en-US')} LUNC</span>` : ''}
+          ${inModal ? `<span class="qc2-id">${escHtml(q.id)}</span>` : ''}
 
           <${inModal ? 'span' : 'button type="button" onclick="toggleAnswers(' + realQi + ')"'} class="qc2-answers${q.answers.length ? ' has' : ''}" title="${inModal ? q.answers.length + ' answers' : 'Show answers here'}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>
-            <b>${q.answers.length}</b><span class="qc2-ans-l">${q.answers.length === 1 ? 'answer' : 'answers'}</span>
+            ${!q.answers.length && !inModal ? '<span class="qc2-ans-l">Write the first answer</span>' : `<b>${q.answers.length}</b><span class="qc2-ans-l">${q.answers.length === 1 ? 'answer' : 'answers'}</span>`}
           </${inModal ? 'span' : 'button'}>
         </div>
 
-        ${q.poll && q.poll.length >= 2 && !skipThread ? renderPoll(q, realQi) : ''}
+        ${q.poll && q.poll.length >= 2 && !skipThread ? renderPoll(q, realQi, inModal) : ''}
       </div>
 
       <!-- Одно действие "открыть вопрос": стрелка, клик по карточке или по
@@ -487,7 +554,7 @@ function _qCardHTML(q, qi, realQi, mode) {
             <div class="answer-meta">
               ${a.isAdmin ? `<span class="badge-admin">🛡️ Admin</span>` : `${_getProfileAvatar(a.wallet) ? `<img src="${getProfileAvatar(a.wallet)}" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;">` : ''}<span class="q-alias" data-profile="${escHtml(a.wallet || '')}">${_getDisplayName(a.wallet, a.alias)}</span>`}
               ${!a.isAdmin && a.wallet && window._walletScores ? getRankBadgeHTML(window._walletScores[a.wallet] || 0) : (a.title && !a.isAdmin ? `<span class="badge-title">${escHtml(a.title)}</span>` : '')}
-              ${a.id === q.chosenAnswerId ? `<span style="display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:700;letter-spacing:0.06em;color:#66ffaa;background:rgba(102,255,170,0.08);border:1px solid rgba(102,255,170,0.35);padding:1px 7px;border-radius:4px;">&#10003; ACCEPTED</span>` : ''}
+              ${a.id === q.chosenAnswerId ? `<span class="ans-ok">&#10003; Accepted</span>` : ''}
             </div>
             ${a.replyTo ? `<div style="margin-bottom:8px;padding:6px 10px;background:rgba(84,147,247,0.07);border-left:2px solid var(--accent);border-radius:0 6px 6px 0;">
               <div style="font-size:10px;color:var(--accent);font-weight:700;margin-bottom:2px;display:flex;align-items:center;gap:4px;"><span>&#x21A9;&#xFE0E;</span>${escHtml(a.replyTo.author)}</div>
@@ -668,9 +735,8 @@ function renderPopularTags() {
   }));
   const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b)).slice(0, 10);
   card.hidden = !top.length;
-  const pal = ['167,139,250', '34,211,238', '245,197,66', '74,222,128', '244,114,182', '96,165,250', '251,146,60'];
-  box.innerHTML = top.map((t, i) =>
-    `<button type="button" class="bd-tag${boardSearch === '#' + t ? ' on' : ''}" data-bd-tag="${escHtml(t)}" style="--c:${pal[i % pal.length]}">#${escHtml(t)}</button>`
+  box.innerHTML = top.map(t =>
+    `<button type="button" class="bd-tag${boardSearch === '#' + t ? ' on' : ''}" data-bd-tag="${escHtml(t)}">#${escHtml(t)}<em>${cnt[t]}</em></button>`
   ).join('');
 }
 

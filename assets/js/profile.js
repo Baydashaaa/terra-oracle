@@ -1374,6 +1374,7 @@ function goToQuestion(id) {
 
     // Фильтр и сортировка могут спрятать вопрос: ALL и NEW этого не делают.
     if (typeof setBoardFilter === 'function') setBoardFilter('all');
+    if (typeof setBoardStatus === 'function') setBoardStatus('all');
     if (typeof setBoardSort === 'function') setBoardSort('new');
 
     const box = document.getElementById('board-search');

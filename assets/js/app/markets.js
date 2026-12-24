@@ -1664,7 +1664,7 @@ function switchBoardTab(tab) {
   const title = document.getElementById('board-title');
   const btn = document.getElementById('board-action');
   if (title) {
-    title.textContent = tab === 'questions' ? 'Active Questions'
+    title.innerHTML = tab === 'questions' ? 'COMMUNITY <em>BOARD</em>'
       : tab === 'markets' ? 'Prediction Markets' : 'Settled';
   }
   if (btn) {
