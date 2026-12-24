@@ -1,4 +1,16 @@
 {
-  "version": 1,
+  "version": 2,
+  "sender": "terra1cjpwx84jj2u822wmzuylfzsf99rr3gdn2sqesw",
+  "checkpoint": {
+    "sequence": 0,
+    "note": "initialised 24 Dec 2026: every treasury transaction from sequence 0 is explained below or in a batch"
+  },
+  "acknowledged": [
+    {
+      "seq": 0,
+      "hash": "47720F93CC93722CEC73522A3C06289412B190C0B9E356E6AC188FC1612DA49C",
+      "note": "contract fee withdrawal, 17 Dec 2026, height 31762960"
+    }
+  ],
   "batches": []
 }

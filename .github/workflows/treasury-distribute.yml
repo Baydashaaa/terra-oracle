@@ -10,17 +10,25 @@ on:
     # Allow manual trigger from GitHub Actions tab
     inputs:
       dry_run:
-        description: 'Dry run (print plan without sending transactions)'
-        required: false
-        default: 'false'
-      force:
-        description: 'Run even if a distribution was sent in the last 5 days'
-        required: false
-        default: 'false'
+        description: 'Only print the verdict and the plan'
+        type: boolean
+        default: true
       resume:
-        description: 'Finish the open batch in data/treasury-ledger.json: send only its unconfirmed legs, at the planned amounts'
-        required: false
-        default: 'false'
+        description: 'Finish the open batch: send only its unconfirmed legs, at the planned amounts'
+        type: boolean
+        default: false
+      force:
+        description: 'Ignore the 5-day pause after the last batch (needs a reason)'
+        type: boolean
+        default: false
+      force_reason:
+        description: 'Why the pause is ignored; kept in the ledger'
+        type: string
+        default: ''
+      storage_check:
+        description: 'Only test that this runner can save and restore the ledger. No key, no payment'
+        type: boolean
+        default: false
 
 # The ledger (data/treasury-ledger.json) is committed by the script itself
 # before every transfer, so the job needs write access to the repository.
@@ -40,6 +48,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
+        with:
+          # the current tip, also when an old run is re-run: an old checkout
+          # would carry an old ledger
+          ref: main
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -55,15 +68,28 @@ jobs:
           git config user.name "treasury-ledger"
           git config user.email "actions@users.noreply.github.com"
 
+      - name: Storage check (no key, no payment)
+        if: inputs.storage_check
+        env:
+          STORAGE_CHECK: 'true'
+        run: node scripts/treasury-distribute.js
+
+      # Money moves only when all three brakes are off:
+      #   1. TREASURY_HOLD below, a commit to this file;
+      #   2. the repository variable TREASURY_LIVE, exactly "yes" (the stop
+      #      switch: delete it to stop, no commit needed);
+      #   3. the dry_run box, ticked by default for manual runs.
       - name: Run treasury distribution
+        if: ${{ !inputs.storage_check }}
         env:
           TREASURY_MNEMONIC: ${{ secrets.TREASURY_MNEMONIC_V2 }}
-          # HELD IN DRY RUN (22 Dec 2026, Nans review V4.1): every run, scheduled
-          # or manual, only prints the plan until receipt validation and durable
-          # recovery pass the agreed tests. Remove this line to send again.
-          DRY_RUN: 'true'
-          FORCE: ${{ inputs.force }}
-          RESUME: ${{ inputs.resume }}
+          # HELD (Nans reviews V4.1 and V4.2) until the new recovery is approved.
+          TREASURY_HOLD: 'yes'
+          TREASURY_LIVE: ${{ vars.TREASURY_LIVE }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          RESUME: ${{ inputs.resume || 'false' }}
+          FORCE: ${{ inputs.force || 'false' }}
+          FORCE_REASON: ${{ inputs.force_reason }}
         run: node scripts/treasury-distribute.js
 
       - name: Keep the result
