@@ -1274,11 +1274,30 @@ function hmCreateCard(alone) {
       </div>
     </div>
     <div class="hc-demo" aria-hidden="true">
-      <div class="hc-orb"><span>?</span></div>
-      <div class="hc-q"><span class="hc-type"></span><i class="hc-caret"></i></div>
-      <div class="hc-bar"><span class="y"></span><span class="n"></span></div>
-      <div class="hc-legend"><b class="y">YES <span class="py">50</span>%</b><b class="n"><span class="pn">50</span>% NO</b></div>
-      <div class="hc-pool"><span class="hc-pool-v">0</span> LUNC in play</div>
+      <div class="hc-mk">
+        <div class="hc-mk-top">
+          <span class="hc-cat"><i></i><b class="hc-cat-t">Terra Classic</b></span>
+          <span class="hc-ends">Ends <b class="hc-ends-t">Mar 31</b></span>
+        </div>
+        <div class="hc-q"><span class="hc-type"></span><i class="hc-caret"></i></div>
+        <div class="hc-mid">
+          <div class="hc-prob"><b><span class="hc-p">50</span>%</b><small>chance <em class="hc-d"></em></small></div>
+          <svg class="hc-spark" viewBox="0 0 160 52" preserveAspectRatio="none">
+            <defs><linearGradient id="hcSparkF" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+            <path class="a" fill="url(#hcSparkF)" d=""/><path class="l" d=""/><circle class="dot" r="3" cx="-10" cy="-10"/>
+          </svg>
+        </div>
+        <div class="hc-sides">
+          <span class="hc-yes">Yes <b><span class="hc-py">50</span>%</b></span>
+          <span class="hc-no">No <b><span class="hc-pn">50</span>%</b></span>
+        </div>
+        <div class="hc-toasts"></div>
+        <div class="hc-mk-foot">
+          <span class="hc-avs"><i></i><i></i><i></i><em>+<span class="hc-tr">0</span> traders</em></span>
+          <span class="hc-vol"><b class="hc-v">0</b> LUNC vol.</span>
+        </div>
+      </div>
     </div>
   </article>`;
 }
@@ -1303,36 +1322,94 @@ function hmCreateDemo(card) {
   card._demo = true;
   hmCreateSpan(card);
   if (window.ResizeObserver) new ResizeObserver(() => hmCreateSpan(card)).observe(card.parentNode);
+  // Примеры, а не настоящие рынки: показывают, как будет выглядеть твой.
   const Q = [
-    ['Will LUNC reach $0.0001 by March?', 64, 182000],
-    ['Will BTC close above $50K on Friday?', 41, 96500],
-    ['Will the Terra Classic upgrade pass?', 78, 240000],
-    ['Will Real Madrid win on Sunday?', 55, 61000],
+    { q: 'Will LUNC reach $0.0001 by March?', cat: 'Terra Classic', rgb: '245,197,66', p: 64, d: 6, vol: 182400, tr: 37, ends: 'Mar 31' },
+    { q: 'Will BTC close above $50K on Friday?', cat: 'Crypto', rgb: '247,147,26', p: 41, d: -4, vol: 96500, tr: 22, ends: 'Fri' },
+    { q: 'Will the v4.1 upgrade pass on chain?', cat: 'Governance', rgb: '168,85,247', p: 78, d: 11, vol: 240000, tr: 51, ends: 'Jan 15' },
+    { q: 'Will Real Madrid win on Sunday?', cat: 'Sport', rgb: '34,211,238', p: 55, d: 3, vol: 61000, tr: 18, ends: 'Sun' },
   ];
-  const typeEl = card.querySelector('.hc-type'), y = card.querySelector('.hc-bar .y'), n = card.querySelector('.hc-bar .n');
-  const py = card.querySelector('.py'), pn = card.querySelector('.pn'), pool = card.querySelector('.hc-pool-v');
+  const $ = (s2) => card.querySelector(s2);
+  const typeEl = $('.hc-type'), mk = $('.hc-mk'), toasts = $('.hc-toasts');
+  const line = $('.hc-spark .l'), area = $('.hc-spark .a'), dot = $('.hc-spark .dot');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const set = (pct, v) => {
-    y.style.width = pct + '%'; n.style.width = (100 - pct) + '%';
-    py.textContent = pct; pn.textContent = 100 - pct; pool.textContent = Number(v).toLocaleString('en-US');
-  };
-  if (reduced) { typeEl.textContent = Q[0][0]; set(Q[0][1], Q[0][2]); return; }
+  const fmt = (v) => Math.round(v).toLocaleString('en-US');
+  // случайная дорожка вероятности, которая приходит к pct
+  function path(pct) {
+    const N = 22, pts = [];
+    let v = 50;
+    for (let k = 0; k < N; k++) {
+      const left = N - 1 - k;
+      v += (pct - v) / Math.max(1, left) * 0.9 + (Math.random() - 0.5) * 9;
+      v = Math.max(6, Math.min(94, k === N - 1 ? pct : v));
+      pts.push([k * (160 / (N - 1)), v]);
+    }
+    // растянуть по высоте: иначе линия почти плоская
+    const lo = Math.min(...pts.map((q) => q[1])), hi = Math.max(...pts.map((q) => q[1]));
+    pts.forEach((q) => { q[1] = 46 - ((q[1] - lo) / Math.max(1, hi - lo)) * 40; });
+    const d = pts.map((p2, k) => (k ? 'L' : 'M') + p2[0].toFixed(1) + ',' + p2[1].toFixed(1)).join(' ');
+    return { d, a: d + ' L160,52 L0,52 Z', end: pts[N - 1] };
+  }
+  function tween(ms, f) {
+    return new Promise((res) => {
+      const t0 = performance.now();
+      const step = (t) => { const k = Math.min(1, (t - t0) / ms); f(1 - Math.pow(1 - k, 3)); k < 1 ? requestAnimationFrame(step) : res(); };
+      requestAnimationFrame(step);
+    });
+  }
+  function show(x, k) {
+    const p = Math.round(50 + (x.p - 50) * k);
+    $('.hc-p').textContent = p; $('.hc-py').textContent = p; $('.hc-pn').textContent = 100 - p;
+    $('.hc-v').textContent = fmt(x.vol * k); $('.hc-tr').textContent = Math.round(x.tr * k);
+  }
+  function toast(side, amt) {
+    const w = 'terra1' + Math.random().toString(36).slice(2, 5) + '\u2026' + Math.random().toString(36).slice(2, 4);
+    const t = document.createElement('div');
+    t.className = 'hc-toast ' + (side ? 'y' : 'n');
+    t.innerHTML = `<i></i><span>${w}</span>predicted<b>${side ? 'YES' : 'NO'}</b><em>+${amt} LUNC</em><small>just now</small>`;
+    // одна строка ленты: старая уезжает вверх, новая приходит снизу
+    [...toasts.children].forEach((o) => { o.classList.add('out'); setTimeout(() => o.remove(), 450); });
+    toasts.append(t);
+  }
+  function setup(x) {
+    mk.style.setProperty('--cat', x.rgb);
+    mk.classList.toggle('lean-no', x.p < 50);
+    $('.hc-cat-t').textContent = x.cat; $('.hc-ends-t').textContent = x.ends;
+    const d = $('.hc-d'); d.textContent = (x.d > 0 ? '\u25B2 ' : '\u25BC ') + Math.abs(x.d) + '%'; d.className = 'hc-d ' + (x.d > 0 ? 'up' : 'dn');
+    const g = path(x.p);
+    line.setAttribute('d', g.d); area.setAttribute('d', g.a);
+    dot.setAttribute('cx', g.end[0]); dot.setAttribute('cy', g.end[1]);
+    const L = line.getTotalLength ? line.getTotalLength() : 400;
+    line.style.transition = 'none'; line.style.strokeDasharray = L; line.style.strokeDashoffset = L;
+    area.style.opacity = 0; dot.style.opacity = 0;
+    mk.classList.remove('ready');
+    toasts.textContent = '';
+    show(x, 0);
+  }
+  if (reduced) { const x = Q[0]; setup(x); typeEl.textContent = x.q; show(x, 1); line.style.strokeDashoffset = 0; area.style.opacity = 1; dot.style.opacity = 1; mk.classList.add('ready'); return; }
   let i = 0;
   const live = () => card.isConnected && !document.hidden
-    && (document.getElementById('page-home') || {}).classList?.contains('active');
+    && !!(document.getElementById('page-home') || { classList: { contains: () => false } }).classList.contains('active');
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   (async function loop() {
     for (;;) {
       if (!card.isConnected) return;
       if (!live()) { await wait(1500); continue; }
-      const [q, pct, v] = Q[i++ % Q.length];
-      set(50, 0);
-      for (let k = 1; k <= q.length; k++) { typeEl.textContent = q.slice(0, k); await wait(38); }
-      await wait(350);
-      set(pct, v);
-      await wait(3600);
-      for (let k = q.length; k >= 0; k -= 2) { typeEl.textContent = q.slice(0, k); await wait(14); }
+      const x = Q[i++ % Q.length];
+      setup(x);
+      for (let k = 1; k <= x.q.length; k++) { typeEl.textContent = x.q.slice(0, k); await wait(34); }
       await wait(250);
+      mk.classList.add('ready');
+      void line.getBoundingClientRect();
+      line.style.transition = 'stroke-dashoffset 1.6s cubic-bezier(.3,.7,.2,1)'; line.style.strokeDashoffset = 0;
+      area.style.transition = 'opacity .8s ease .6s'; area.style.opacity = 1;
+      setTimeout(() => { dot.style.opacity = 1; }, 1500);
+      await tween(1600, (k) => show(x, k));
+      toast(true, '25K'); await wait(1300);
+      toast(x.p < 50, '10K'); await wait(1300);
+      toast(true, '50K'); await wait(1800);
+      for (let k = x.q.length; k >= 0; k -= 2) { typeEl.textContent = x.q.slice(0, k); await wait(12); }
+      await wait(200);
     }
   })();
 }
