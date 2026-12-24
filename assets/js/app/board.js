@@ -119,27 +119,27 @@ function clearSearch() {
 // группы (Security / Tech / ...), и формулировки в двух местах не совпадали.
 // Вопросы со старыми категориями, которых в форме уже нет, видны в Other.
 // Цвета разведены по кругу так, чтобы соседние не путались; второй признак -
-// значок, он у каждой категории свой.
+// иконка, она у каждой категории своя.
 const BOARD_CAT_COLORS = {
   'Governance': '160,92,255', 'Protocol Bug': '30,224,236', 'Validator Issue': '52,120,255',
   'Security / Vulnerability': '255,66,74', 'Community': '52,211,110', 'Proposal / Idea': '255,226,64',
   'Partnership / Collaboration': '255,120,205', 'Fraud / Manipulation': '255,145,30', 'Other': '150,160,185',
 };
+// Неоновые иконки сайта, перекрашенные в цвет категории (assets/img/icons/b-*).
 const BOARD_CAT_ICONS = {
-  'all': '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
-  'Governance': '<path d="M12 4v16M8 20h8M5 7h14M5 7l-2.5 6h5zM19 7l-2.5 6h5z"/>',
-  'Protocol Bug': '<rect x="8" y="8" width="8" height="11" rx="4"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M4 13h4M16 13h4M5 7l3 2.5M19 7l-3 2.5M5 19l3-2.5M19 19l-3-2.5"/>',
-  'Validator Issue': '<rect x="4" y="4" width="16" height="6.5" rx="2"/><rect x="4" y="13.5" width="16" height="6.5" rx="2"/><path d="M8 7.25h.01M8 16.75h.01"/>',
-  'Security / Vulnerability': '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.500-1.700-7.500-5-7.500-9.500V6z"/><path d="M12 8.500v4M12 16h.01"/>',
-  'Community': '<circle cx="9" cy="8.500" r="3.500"/><path d="M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M16 5.300a3.500 3.500 0 0 1 0 6.400M18 14.600c2.200.800 3.500 2.800 3.500 5.400"/>',
-  'Proposal / Idea': '<path d="M9 17.500h6M10 21h4M12 3a6.500 6.500 0 0 0-4 11.600c.700.600 1 1.300 1 2.100v.800h6v-.800c0-.800.300-1.500 1-2.100A6.500 6.500 0 0 0 12 3z"/>',
-  'Partnership / Collaboration': '<path d="M10 13.500a4.500 4.500 0 0 0 6.500.300l3-3a4.500 4.500 0 0 0-6.400-6.400L11.700 5.800M14 10.500a4.500 4.500 0 0 0-6.500-.300l-3 3a4.500 4.500 0 0 0 6.400 6.400l1.400-1.400"/>',
-  'Fraud / Manipulation': '<path d="M12 4L2.800 19.500h18.400zM12 10v4.500M12 17h.01"/>',
-  'Other': '<g fill="currentColor" stroke="none"><circle cx="5.5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="18.5" cy="12" r="2"/></g>',
+  'all': 'b-all.webp?v=ddebec39',
+  'Governance': 'b-gov.webp?v=e2113eff',
+  'Protocol Bug': 'b-bug.webp?v=8a04e5e5',
+  'Validator Issue': 'b-validator.webp?v=40c846f3',
+  'Security / Vulnerability': 'b-security.webp?v=856cadcb',
+  'Community': 'b-community.webp?v=01a82efe',
+  'Proposal / Idea': 'b-proposal.webp?v=5358f342',
+  'Partnership / Collaboration': 'b-partner.webp?v=db7346d2',
+  'Fraud / Manipulation': 'b-fraud.webp?v=e31fc946',
+  'Other': 'b-other.webp?v=01eda199',
 };
 function boardCatIcon(c) {
-  return '<svg class="cat-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    (BOARD_CAT_ICONS[c] || BOARD_CAT_ICONS.Other) + '</svg>';
+  return '<img class="cat-ic" src="assets/img/icons/' + (BOARD_CAT_ICONS[c] || BOARD_CAT_ICONS.Other) + '" alt="" width="128" height="128" decoding="async">';
 }
 
 // Category of a question as one of the Board categories. Old questions may

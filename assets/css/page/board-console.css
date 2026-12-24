@@ -1,5 +1,5 @@
 /* Board in the site's console language. Loaded after board.css.
-   The category gives a card its edge, its chip and its icon; the status is a
+   The category gives a card its edge, its icon and its label; the status is a
    filled pill on the right, so the two are never read as one. Closed polls fold into one line. */
 
 #page-board{
@@ -82,11 +82,10 @@
 /* top line: category, tags, status on the right */
 #page-board .qc2-chips{gap:7px 12px;margin-bottom:11px}
 #page-board .qc2-chips .q-category{
-  display:inline-flex;align-items:center;gap:7px;height:28px;box-sizing:border-box;padding:0 11px 0 8px;border-radius:9px;
-  font:600 12.5px/1 'Space Grotesk',sans-serif;letter-spacing:0;text-transform:none;color:#fff;
-  background:rgba(var(--qc),.2);border:1px solid rgba(var(--qc),.7);
+  display:inline-flex;align-items:center;gap:8px;min-height:28px;padding:0;background:none;border:0;
+  font:700 13.5px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;text-transform:none;color:color-mix(in srgb,rgb(var(--qc)) 62%,#fff);
 }
-#page-board .q-category .cat-ic{width:16px;height:16px;color:color-mix(in srgb,rgb(var(--qc)) 72%,#fff)}
+#page-board .q-category .cat-ic{width:26px;height:26px;margin-left:-2px}
 #page-board .qc2-chips .q-tag{
   padding:0;background:none;border:0;font:500 12px/1.2 'Space Grotesk',sans-serif;letter-spacing:0;text-transform:none;color:#a78bfa;
 }
@@ -209,18 +208,17 @@
 #page-board .bd-side .bd-card h4{margin:0 6px 10px;font:700 15px/1.2 'Chakra Petch',sans-serif;letter-spacing:.02em;color:var(--bk-t1)}
 #page-board .bd-card:first-child .bd-chips{flex-direction:column;flex-wrap:nowrap;gap:1px}
 #page-board .bd-cat{
-  --c:200,206,240;display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:11px;
-  min-height:42px;padding:0 10px 0 7px;border:0;border-radius:11px;background:none;cursor:pointer;text-align:left;
+  --c:200,206,240;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:12px;
+  min-height:42px;padding:0 10px 0 8px;border:0;border-radius:11px;background:none;cursor:pointer;text-align:left;
   font:500 13.5px/1.2 'Space Grotesk',sans-serif;color:var(--bk-t1);transition:background .15s,box-shadow .15s;
 }
-#page-board .bd-cat i{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;color:color-mix(in srgb,rgb(var(--c)) 72%,#fff);background:rgba(var(--c),.18);box-shadow:inset 0 0 0 1px rgba(var(--c),.45)}
-#page-board .bd-cat .cat-ic{width:16px;height:16px}
+#page-board .bd-cat i,#page-board .bd-cat .cat-ic{display:block;width:30px;height:30px}
 #page-board .bd-cat em{min-width:24px;box-sizing:border-box;padding:4px 7px;border-radius:8px;text-align:center;font-style:normal;font-weight:700;font-size:12px;line-height:1;color:var(--bk-t1);background:rgba(140,150,240,.14);font-variant-numeric:tabular-nums}
 #page-board .bd-cat:hover{background:rgba(var(--c),.1)}
 #page-board .bd-cat.zero{color:var(--bk-t3)}
+#page-board .bd-cat.zero .cat-ic{opacity:.6}
 #page-board .bd-cat.zero em{background:none;color:#8590bb;font-weight:500}
-#page-board .bd-cat.active{color:#fff;background:rgba(var(--c),.2);box-shadow:inset 0 0 0 1px rgba(var(--c),.75)}
-#page-board .bd-cat.active i{color:#0b0c22;background:rgb(var(--c));box-shadow:none}
+#page-board .bd-cat.active{color:#fff;background:rgba(var(--c),.18)}
 #page-board .bd-cat.active em{color:#fff;background:rgba(var(--c),.3)}
 #page-board #bd-tags{padding:0 6px 4px}
 #page-board .bd-tag{--c:168,130,255;display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:9px;font-size:12.5px;color:var(--bk-t2);background:rgba(255,255,255,.03);border-color:rgba(140,150,240,.18)}
@@ -239,6 +237,7 @@
 @container (max-width:860px){
   #page-board .bd-side .bd-card{padding:0;background:none;border:0;box-shadow:none;border-radius:0;min-width:0}
   #page-board .bd-side{min-width:0}
+  #page-board .bd-cat i,#page-board .bd-cat .cat-ic{width:26px;height:26px}
   #page-board .bd-card:first-child .bd-chips{flex-direction:row;gap:7px}
   #page-board .bd-cat{display:flex;gap:8px;padding:0 8px 0 6px;background:rgba(255,255,255,.03);box-shadow:inset 0 0 0 1px rgba(140,150,240,.16);white-space:nowrap}
   #page-board .bd-cat.zero{display:none}
